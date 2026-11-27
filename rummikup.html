@@ -1,0 +1,2236 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rummikub – Hra proti AI Botům & Online s přáteli</title>
+    <!-- Tailwind CSS pro moderní responzivní design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font Inter a Outfit pro hravá čísla -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js pro jemné zvukové efekty (bez externích souborů) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- PeerJS pro přímý WebRTC P2P multiplayer bez databáze a registrace -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d261c;
+            background-image: radial-gradient(circle at 50% 25%, #194533 0%, #091c14 100%);
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-tile {
+            font-family: 'Outfit', sans-serif;
+        }
+
+        /* Vzhled hracího kamene (krémová destička se stínem a reliéfním dojmem) */
+        .rummi-tile {
+            background: linear-gradient(145deg, #fffdf7 0%, #f2e8d2 100%);
+            border: 1px solid #d6cbb3;
+            border-bottom: 4px solid #b8aa8c;
+            border-radius: 8px;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+            transition: transform 0.14s ease, box-shadow 0.14s ease, outline 0.14s ease;
+            cursor: pointer;
+            position: relative;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .rummi-tile:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+        }
+
+        .rummi-tile.selected {
+            transform: translateY(-8px) scale(1.06);
+            outline: 3px solid #facc15;
+            box-shadow: 0 10px 20px rgba(250, 204, 21, 0.45);
+            z-index: 20;
+        }
+
+        /* Zelená tečka pro kameny přidané ze stojánku v aktuálním tahu */
+        .rummi-tile.from-rack-badge::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: #10b981;
+        }
+
+        /* Barvy čísel na kamenech */
+        .tile-red { color: #dc2626; }
+        .tile-blue { color: #2563eb; }
+        .tile-orange { color: #d97706; }
+        .tile-black { color: #1e293b; }
+
+        /* Herní sestava na stole */
+        .board-set {
+            background: rgba(15, 23, 42, 0.38);
+            border: 1.5px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            padding: 6px 8px;
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-items: center;
+            transition: all 0.2s ease;
+            min-height: 62px;
+        }
+
+        .board-set:hover {
+            background: rgba(15, 23, 42, 0.55);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .board-set.invalid-set {
+            border-color: #ef4444;
+            background: rgba(127, 29, 29, 0.38);
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+        }
+
+        .board-set.valid-set {
+            border-color: rgba(52, 211, 153, 0.45);
+        }
+
+        .board-set.drag-over {
+            border-color: #facc15;
+            background: rgba(250, 204, 21, 0.16);
+            transform: scale(1.02);
+        }
+
+        /* Dočasná pracovní odkládací plocha pro rozebírání sestav */
+        .staging-zone {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1.5px dashed rgba(245, 158, 11, 0.45);
+            border-radius: 12px;
+            transition: all 0.2s ease;
+        }
+        .staging-zone.drag-over {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: #facc15;
+        }
+
+        /* Stojánek hráče (dřevěný efekt) */
+        .player-rack {
+            background: linear-gradient(180deg, #4f311c 0%, #331e10 100%);
+            border-top: 3px solid #73492d;
+            box-shadow: 0 -8px 25px rgba(0, 0, 0, 0.55);
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.45); }
+            50% { box-shadow: 0 0 0 7px rgba(250, 204, 21, 0); }
+        }
+        .turn-active-badge {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- Horní lišta s názvem, režimem a ovládáním zvuku / pravidel -->
+    <header class="bg-black/35 backdrop-blur-md border-b border-white/10 px-4 py-2.5 flex items-center justify-between sticky top-0 z-30">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg font-tile font-extrabold text-slate-900 text-xl">
+                R
+            </div>
+            <div>
+                <h1 class="font-tile font-extrabold text-lg sm:text-xl tracking-tight text-white leading-none">
+                    RUMMIKUB <span id="header-mode-badge" class="text-amber-400 text-xs font-semibold uppercase tracking-wider ml-1">CZ</span>
+                </h1>
+                <p id="header-room-info" class="text-[11px] text-emerald-300/90 hidden">Místnost: <span id="header-room-code" class="font-mono font-bold text-white"></span></p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="btn-sound-toggle" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white/90 transition text-sm" title="Zapnout/Vypnout zvuky">
+                🔊
+            </button>
+            <button id="btn-rules" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-medium transition">
+                Pravidla
+            </button>
+            <button id="btn-leave-room" class="hidden px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/30 text-xs sm:text-sm font-medium transition">
+                Ukončit hru
+            </button>
+        </div>
+    </header>
+
+    <!-- NOTIFIKAČNÍ BANNER / TOAST -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
+
+    <!-- OBRAZOVKA 1: HLAVNÍ MENU (Výběr režimu: AI Bot / Online P2P / Pass & Play) -->
+    <main id="screen-home" class="flex-1 flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-slate-900/85 backdrop-blur-xl border border-white/15 rounded-2xl p-6 sm:p-8 shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="inline-flex gap-1.5 mb-3">
+                    <span class="rummi-tile w-10 h-13 text-lg font-tile font-extrabold tile-red">7</span>
+                    <span class="rummi-tile w-10 h-13 text-lg font-tile font-extrabold tile-blue">7</span>
+                    <span class="rummi-tile w-10 h-13 text-lg font-tile font-extrabold tile-orange">7</span>
+                    <span class="rummi-tile w-10 h-13 text-lg font-tile font-extrabold tile-black">☺</span>
+                </div>
+                <h2 class="text-2xl font-bold text-white">Rummikub v prohlížeči</h2>
+                <p class="text-sm text-slate-300 mt-1">Bez registrace a databáze. Hraj ihned proti chytrým botům nebo online s kamarády.</p>
+            </div>
+
+            <!-- Přezdívka hráče -->
+            <div class="mb-5">
+                <label for="input-player-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">Tvoje přezdívka</label>
+                <input type="text" id="input-player-name" maxlength="16" placeholder="Např. Petra, Honza..." 
+                    class="w-full px-4 py-3 rounded-xl bg-slate-800/90 border border-slate-600 text-white placeholder-slate-400 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 transition text-base">
+            </div>
+
+            <!-- Přepínač herních režimů -->
+            <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-1.5 rounded-xl border border-white/10 mb-5">
+                <button id="tab-mode-bot" class="py-2 px-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow transition">
+                    🤖 Proti Botovi
+                </button>
+                <button id="tab-mode-online" class="py-2 px-2 rounded-lg text-slate-300 hover:text-white text-xs sm:text-sm font-semibold transition">
+                    🌐 Online P2P
+                </button>
+                <button id="tab-mode-local" class="py-2 px-2 rounded-lg text-slate-300 hover:text-white text-xs sm:text-sm font-semibold transition">
+                    👥 Na 1 zařízení
+                </button>
+            </div>
+
+            <!-- PANEL A: HRA PROTI AI BOTOVI (100% offline) -->
+            <div id="panel-mode-bot" class="space-y-4">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Počet AI soupeřů</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-bot-count="1" class="bot-count-btn py-2.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm transition">
+                            1 Bot (1v1)
+                        </button>
+                        <button type="button" data-bot-count="2" class="bot-count-btn py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-white/10 transition">
+                            2 Boti
+                        </button>
+                        <button type="button" data-bot-count="3" class="bot-count-btn py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-white/10 transition">
+                            3 Boti
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2.5">Funguje okamžitě i bez připojení k internetu. Boti umí skládat skupiny, postupky, využívat žolíky i přikládat na stůl.</p>
+                </div>
+
+                <button id="btn-start-bot-game"
+                    class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-base shadow-lg shadow-emerald-900/40 transition transform active:scale-[0.99]">
+                    Spustit hru proti Botovi 🚀
+                </button>
+            </div>
+
+            <!-- PANEL B: ONLINE MULTIPLAYER PŘES PEERJS (WebRTC bez databáze) -->
+            <div id="panel-mode-online" class="hidden space-y-4">
+                <div id="peer-status-banner" class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3.5 py-2.5">
+                    Přímé spojení mezi prohlížeči (PeerJS WebRTC) – žádný server ani účty nejsou potřeba.
+                </div>
+
+                <button id="btn-create-p2p-room"
+                    class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-base shadow-lg transition transform active:scale-[0.99]">
+                    + Vytvořit online místnost
+                </button>
+
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-white/10"></div>
+                    <span class="flex-shrink mx-3 text-xs text-slate-400 uppercase">nebo zadej kód od kamaráda</span>
+                    <div class="flex-grow border-t border-white/10"></div>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="input-room-code" maxlength="12" placeholder="RUMMI-4821" 
+                        class="w-3/5 px-4 py-3 rounded-xl bg-slate-800/90 border border-slate-600 text-white font-mono uppercase tracking-wider text-center placeholder-slate-400 focus:outline-none focus:border-amber-400 transition text-sm">
+                    <button id="btn-join-p2p-room"
+                        class="w-2/5 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base shadow-lg transition transform active:scale-[0.99]">
+                        Připojit se
+                    </button>
+                </div>
+            </div>
+
+            <!-- PANEL C: LOKÁLNÍ PASS & PLAY (2–4 hráči na jednom zařízení) -->
+            <div id="panel-mode-local" class="hidden space-y-4">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
+                    <p class="text-xs text-slate-300">Střídejte se u jednoho počítače, tabletu nebo mobilu. Mezi tahy se kameny skryjí, aby je soupeř neviděl.</p>
+                    <div class="space-y-2" id="local-players-inputs">
+                        <input type="text" class="local-p-name w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-sm text-white" placeholder="Jméno 2. hráče (např. Jana)" value="Hráč 2">
+                        <input type="text" class="local-p-name w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-sm text-white" placeholder="Jméno 3. hráče (volitelné)">
+                        <input type="text" class="local-p-name w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-sm text-white" placeholder="Jméno 4. hráče (volitelné)">
+                    </div>
+                </div>
+
+                <button id="btn-start-local-game"
+                    class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold text-base shadow-lg transition transform active:scale-[0.99]">
+                    Spustit hru na jednom zařízení
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- OBRAZOVKA 2: ONLINE P2P ČEKÁRNA (LOBBY MÍSTNOSTI) -->
+    <section id="screen-lobby" class="hidden flex-1 flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-slate-900/85 backdrop-blur-xl border border-white/15 rounded-2xl p-6 sm:p-8 shadow-2xl">
+            <div class="text-center mb-6">
+                <span class="text-xs font-semibold uppercase tracking-widest text-emerald-400">Online P2P Místnost</span>
+                <div class="mt-2 flex items-center justify-center gap-2">
+                    <div id="lobby-room-code" class="text-2xl sm:text-3xl font-mono font-extrabold tracking-wider text-white bg-black/40 px-4 py-2 rounded-xl border border-white/15">
+                        RUMMI-0000
+                    </div>
+                    <button id="btn-copy-code" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 text-white transition text-sm font-semibold" title="Zkopírovat kód">
+                        📋 Kód
+                    </button>
+                    <button id="btn-copy-link" class="p-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 transition text-sm font-semibold" title="Zkopírovat přímý odkaz">
+                        🔗 Odkaz
+                    </button>
+                </div>
+                <p class="text-xs text-slate-400 mt-2">Pošli kamarádům kód nebo přímý odkaz (2–4 hráči).</p>
+            </div>
+
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-sm font-semibold text-slate-300">Připojení hráči (<span id="lobby-player-count">0</span>/4)</h3>
+                </div>
+                <div id="lobby-players-list" class="space-y-2">
+                    <!-- Dynamicky generovaný seznam hráčů -->
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btn-start-p2p-match" class="hidden flex-1 py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold shadow-lg transition">
+                    Spustit hru 🚀
+                </button>
+            </div>
+            <p id="lobby-wait-msg" class="text-center text-xs text-slate-400 mt-3">Čeká se na připojení kamarádů...</p>
+        </div>
+    </section>
+
+    <!-- OBRAZOVKA 3: SAMOTNÁ HRA -->
+    <section id="screen-game" class="hidden flex-1 flex flex-col justify-between overflow-hidden">
+        
+        <!-- Horní lišta hráčů, posledního tahu a banku -->
+        <div class="bg-black/30 border-b border-white/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <!-- Seznam hráčů a indikátor tahu -->
+            <div id="game-players-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                <!-- Dynamicky generované karty hráčů -->
+            </div>
+
+            <!-- Info o banku a prvním vyložení -->
+            <div class="flex items-center gap-2 ml-auto">
+                <div id="meld-status-badge" class="text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 font-medium">
+                    První vyložení: min. 30 bodů
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-900/80 border border-white/15 px-3 py-1 rounded-lg text-xs font-semibold">
+                    <span class="text-slate-400">Bank:</span>
+                    <span id="pool-count" class="text-amber-400 font-tile text-sm">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Herní plocha (stůl se sestavami + dočasná pracovní zóna) -->
+        <div id="game-board-area" class="flex-1 p-3 sm:p-5 overflow-y-auto flex flex-col gap-3">
+            
+            <!-- Stavový řádek a log posledního tahu -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2 text-xs">
+                <div class="flex items-center gap-2 text-slate-200">
+                    <span id="turn-instruction-text">Čekej na svůj tah...</span>
+                </div>
+                <div id="last-action-log" class="text-emerald-300 font-medium">
+                    Hra začala!
+                </div>
+            </div>
+
+            <!-- Dočasná pracovní/odkládací plocha pro rozebírání sestav na stole -->
+            <div id="staging-area-wrapper" class="hidden staging-zone p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-semibold text-amber-300 uppercase tracking-wider px-1">
+                        🛠 Pracovní odkládací plocha (kamínky k zařazení):
+                    </span>
+                    <div id="staging-tiles-container" class="flex flex-wrap items-center gap-1.5 min-h-[54px]">
+                        <!-- Dočasně odložené kameny ze stolu -->
+                    </div>
+                </div>
+                <span class="text-[11px] text-amber-200/70">Všechny tyto kameny musíš před potvrzením tahu vrátit do platných sestav na stole.</span>
+            </div>
+
+            <!-- Kontejner pro všechny sestavy na stole -->
+            <div id="board-sets-container" class="flex flex-wrap items-start content-start gap-3 min-h-[210px] pb-6">
+                <!-- Sestavy kamenů se vykreslí zde -->
+            </div>
+        </div>
+
+        <!-- Spodní panel: Ovládací tlačítka tahu + Stojánek hráče -->
+        <div class="player-rack px-3 pt-2.5 pb-4 z-20">
+            <!-- Akční lišta tahu -->
+            <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <!-- Řazení kamenů na stojánku + pomocné akce s vybraným kamenem -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="btn-sort-group" class="px-2.5 py-1.5 rounded-lg bg-amber-950/85 hover:bg-amber-900 border border-amber-700/50 text-amber-100 text-xs font-medium transition">
+                        Seřadit 7-7-7
+                    </button>
+                    <button id="btn-sort-run" class="px-2.5 py-1.5 rounded-lg bg-amber-950/85 hover:bg-amber-900 border border-amber-700/50 text-amber-100 text-xs font-medium transition">
+                        Seřadit 4-5-6
+                    </button>
+                    <button id="btn-new-set-from-selected" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow">
+                        + Nová sestava z vybraného
+                    </button>
+                    <button id="btn-move-to-staging" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-xs font-semibold transition">
+                        🛠 Odložit na pracovní plochu
+                    </button>
+                    <button id="btn-return-to-rack" class="hidden px-2.5 py-1.5 rounded-lg bg-sky-800 hover:bg-sky-700 border border-sky-400/40 text-sky-100 text-xs font-medium transition">
+                        ↩ Vrátit na stojánek
+                    </button>
+                </div>
+
+                <!-- Hlavní akce tahu -->
+                <div id="my-turn-controls" class="flex items-center gap-2 ml-auto">
+                    <span id="current-turn-points" class="hidden text-xs font-bold px-2.5 py-1 rounded-lg bg-black/45 text-amber-300 border border-amber-400/30">
+                        Body z ruky: 0 / 30
+                    </span>
+                    <button id="btn-reset-turn" disabled
+                        class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold transition">
+                        ↺ Vrátit tah (Reset)
+                    </button>
+                    <button id="btn-draw-tile" disabled
+                        class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow transition">
+                        + Líznout kámen
+                    </button>
+                    <button id="btn-commit-turn" disabled
+                        class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-xs sm:text-sm font-extrabold shadow-lg transition">
+                        ✓ Potvrdit tah
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kameny na stojánku hráče -->
+            <div id="player-rack-tiles" class="max-w-6xl mx-auto min-h-[76px] bg-black/35 rounded-xl p-2 border border-amber-900/60 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+                <!-- Hráčovy kameny -->
+            </div>
+        </div>
+    </section>
+
+    <!-- MODÁLNÍ OKNO: PŘEDÁNÍ ZAŘÍZENÍ (PASS & PLAY) -->
+    <div id="modal-pass-device" class="hidden fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-amber-400/40 rounded-2xl p-6 text-center shadow-2xl">
+            <div class="text-4xl mb-3">🔄</div>
+            <h3 class="text-xl font-bold text-white">Předání zařízení</h3>
+            <p class="text-sm text-slate-300 mt-2">Na řadě je nyní hráč:</p>
+            <p id="pass-next-player-name" class="text-2xl font-extrabold text-amber-400 my-3">Hráč 2</p>
+            <p class="text-xs text-slate-400 mb-5">Až budeš u obrazovky sám/sama, klikni na tlačítko níže pro odkrytí tvého stojánku.</p>
+            <button id="btn-reveal-pass-turn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold shadow-lg transition">
+                Odkrýt moje kameny
+            </button>
+        </div>
+    </div>
+
+    <!-- MODÁLNÍ OKNO: KONEC HRY / VÝSLEDKY -->
+    <div id="modal-gameover" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-amber-400/40 rounded-2xl p-6 text-center shadow-2xl">
+            <div class="text-5xl mb-2">🏆</div>
+            <h2 class="text-2xl font-extrabold text-white">Rummikub!</h2>
+            <p id="winner-announcement" class="text-amber-400 font-bold text-lg mt-1">Vyhrál hráč ...</p>
+
+            <div class="my-5 bg-black/40 rounded-xl p-3 border border-white/10 text-left">
+                <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Výsledková tabulka (trestné body za zbylé kameny)</h4>
+                <div id="gameover-scores" class="space-y-1.5 text-sm">
+                    <!-- Skóre hráčů -->
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button id="btn-back-to-menu" class="w-1/3 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold transition">
+                    Menu
+                </button>
+                <button id="btn-play-again" class="w-2/3 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold shadow-lg transition">
+                    Hrát znovu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODÁLNÍ OKNO: PRAVIDLA HRY -->
+    <div id="modal-rules" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-slate-900 border border-white/15 rounded-2xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-white">Pravidla a ovládání Rummikubu</h3>
+                <button id="btn-close-rules" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+            <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+                <p><strong class="text-white">Cíl hry:</strong> Zbavit se jako první všech 14 kamenů ze svého stojánku.</p>
+                <p><strong class="text-white">Platné sestavy (min. 3 kameny):</strong></p>
+                <ul class="list-disc pl-5 space-y-1">
+                    <li><span class="text-amber-300 font-semibold">Skupina:</span> 3 nebo 4 kameny stejného čísla a různých barev (např. červená, modrá a černá 7). Žolík zastupuje chybějící barvu.</li>
+                    <li><span class="text-amber-300 font-semibold">Postupka:</span> 3 a více po sobě jdoucích čísel stejné barvy (např. modrá 4-5-6-7). Jednička nenavazuje za 13. Žolík může stát na začátku, uprostřed i na konci.</li>
+                </ul>
+                <p><strong class="text-white">První vyložení (30 bodů):</strong> Než začneš upravovat existující sestavy na stole, musíš v jednom tahu vyložit ze svého stojánku nové sestavy v součtu alespoň <strong>30 bodů</strong>.</p>
+                <p><strong class="text-white">Přeskupování stolu:</strong> Po splnění prvního vyložení můžeš kameny ze stolu rozebírat (odložit si je na <em>Pracovní odkládací plochu</em> nebo přímo přesouvat mezi sestavami). Na konci tahu musí být všechny kameny ze stolu i pracovní plochy zařazeny v platných sestavách a musíš přidat alespoň 1 kámen ze stojánku.</p>
+                <div class="bg-white/5 p-3 rounded-xl border border-white/10 mt-3">
+                    <p class="font-semibold text-emerald-300 mb-1">Jak ovládat hru:</p>
+                    <p>• <strong>Kliknutím:</strong> Klikni na kámen (ze stojánku, ze stolu nebo z pracovní plochy), tím ho označíš. Pak klikni na některou sestavu na stole pro vložení na konec, na konkrétní kámen v sestavě pro vložení za něj, nebo na tlačítko <em>„+ Nová sestava z vybraného“</em>.</p>
+                    <p>• <strong>Přetažením (Drag & Drop):</strong> Kámen můžeš myší rovnou přetáhnout do sestavy, na pracovní plochu nebo na <em>„+ Nová sestava“</em>.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HERNÍ ENGINE, AI BOT A PEERJS MULTIPLAYER -->
+    <script>
+        // ==========================================
+        // 1. GLOBÁLNÍ STAV APLIKACE A ZVUKY
+        // ==========================================
+        const COLORS = ['red', 'blue', 'orange', 'black'];
+        let selectedMenuMode = 'bot'; // 'bot' | 'online' | 'local'
+        let selectedBotCount = 1;
+        let soundEnabled = true;
+
+        // Hlavní stav hry (sdílený mezi lokální hrou, boty i P2P hostitelem)
+        // Struktura:
+        // {
+        //   mode: 'bot' | 'online' | 'local',
+        //   roomCode: string,
+        //   status: 'lobby' | 'playing' | 'finished',
+        //   players: [{ id, name, isBot, hasInitialMeld, rack: [...] }],
+        //   pool: [...],
+        //   board: [{ id, tiles: [...] }],
+        //   turnIndex: number,
+        //   winnerId: string | null,
+        //   lastAction: string
+        // }
+        let gameState = null;
+        let myPlayerId = null;
+
+        // Lokální pracovní stav během aktuálního tahu hráče
+        let localTurnState = null; // { board: [...], rack: [...], staging: [...], hasInitialMeld: bool }
+        let selectedTileInfo = null; // { source: 'rack' | 'board' | 'staging', setIndex?: number, tileIndex: number, tile: obj }
+        let botTurnTimeout = null;
+
+        // PeerJS proměnné pro P2P online multiplayer
+        let peer = null;
+        let isP2PHost = false;
+        let hostConnection = null; // Pro klienta: spojení na hostitele
+        let clientConnections = []; // Pro hostitele: pole DataConnection klientů
+
+        // Zvukový syntezátor přes Tone.js
+        let synth = null;
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!synth && window.Tone) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.005, decay: 0.08, sustain: 0, release: 0.1 }
+                    }).toDestination();
+                    synth.volume.value = -10;
+                }
+                if (!synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+
+                if (type === 'click') synth.triggerAttackRelease("C5", "32n");
+                else if (type === 'place') synth.triggerAttackRelease("E5", "16n");
+                else if (type === 'error') synth.triggerAttackRelease(["C3", "Db3"], "8n");
+                else if (type === 'turn') synth.triggerAttackRelease(["G4", "B4", "D5"], "8n");
+                else if (type === 'win') synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "4n");
+            } catch (e) {
+                // Ignorujeme chyby audia před první interakcí
+            }
+        }
+
+        // Notifikační toast (místo alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800/95 border-slate-600 text-white',
+                success: 'bg-emerald-900/95 border-emerald-500 text-emerald-100',
+                error: 'bg-red-900/95 border-red-500 text-red-100',
+                warning: 'bg-amber-900/95 border-amber-500 text-amber-100'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-sm font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function switchScreen(screenName) {
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-lobby').classList.add('hidden');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById(`screen-${screenName}`).classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 2. BALÍČEK KAMENŮ A VALIDACE PRAVIDEL RUMMIKUBU
+        // ==========================================
+        function createShuffledDeck() {
+            const deck = [];
+            let idCounter = 1;
+            for (let copy = 0; copy < 2; copy++) {
+                for (const color of COLORS) {
+                    for (let num = 1; num <= 13; num++) {
+                        deck.push({
+                            id: `t_${idCounter++}`,
+                            color: color,
+                            number: num,
+                            isJoker: false
+                        });
+                    }
+                }
+            }
+            // 2 Žolíci
+            deck.push({ id: `t_${idCounter++}`, color: 'red', number: 0, isJoker: true });
+            deck.push({ id: `t_${idCounter++}`, color: 'black', number: 0, isJoker: true });
+
+            // Fisher-Yates shuffle
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        /**
+         * Validuje sestavu kamenů na stole podle pravidel Rummikubu.
+         * Žolík přebírá hodnotu kamene, který v sestavě zastupuje.
+         */
+        function validateSet(tiles) {
+            if (!tiles || tiles.length < 3) {
+                return { valid: false, type: null, points: 0, reason: "Sestava musí mít alespoň 3 kameny." };
+            }
+
+            const normals = tiles.filter(t => !t.isJoker);
+            if (normals.length === 0) {
+                return { valid: false, type: null, points: 0, reason: "Sestava nemůže obsahovat pouze žolíky." };
+            }
+
+            // 1. SKUPINA (3 nebo 4 kameny stejného čísla, každá barva max 1x)
+            if (tiles.length <= 4) {
+                const targetNum = normals[0].number;
+                const allSameNumber = normals.every(t => t.number === targetNum);
+                if (allSameNumber) {
+                    const seenColors = new Set();
+                    let uniqueColors = true;
+                    for (const t of normals) {
+                        if (seenColors.has(t.color)) {
+                            uniqueColors = false;
+                            break;
+                        }
+                        seenColors.add(t.color);
+                    }
+                    if (uniqueColors) {
+                        return {
+                            valid: true,
+                            type: 'group',
+                            points: targetNum * tiles.length
+                        };
+                    }
+                }
+            }
+
+            // 2. POSTUPKA (3 až 13 kamenů stejné barvy, po sobě jdoucí čísla 1..13)
+            if (tiles.length <= 13) {
+                const targetColor = normals[0].color;
+                const allSameColor = normals.every(t => t.color === targetColor);
+                if (allSameColor) {
+                    const firstNormalIndex = tiles.findIndex(t => !t.isJoker);
+                    const startNumber = tiles[firstNormalIndex].number - firstNormalIndex;
+                    const endNumber = startNumber + tiles.length - 1;
+
+                    if (startNumber >= 1 && endNumber <= 13) {
+                        let sequenceMatches = true;
+                        let sumPoints = 0;
+                        for (let i = 0; i < tiles.length; i++) {
+                            const expectedNum = startNumber + i;
+                            const tile = tiles[i];
+                            if (!tile.isJoker && tile.number !== expectedNum) {
+                                sequenceMatches = false;
+                                break;
+                            }
+                            sumPoints += expectedNum;
+                        }
+                        if (sequenceMatches) {
+                            return {
+                                valid: true,
+                                type: 'run',
+                                points: sumPoints
+                            };
+                        }
+                    }
+                }
+            }
+
+            return {
+                valid: false,
+                type: null,
+                points: 0,
+                reason: "Neplatná kombinace (musí být skupina stejných čísel různých barev, nebo vzestupná postupka jedné barvy)."
+            };
+        }
+
+        function createTileElement(tile, options = {}) {
+            const { isSelected = false, isFromRack = false, small = false } = options;
+            const el = document.createElement('div');
+            
+            const sizeClasses = small 
+                ? 'w-9 h-12 sm:w-10 sm:h-14 text-base sm:text-lg' 
+                : 'w-10 h-14 sm:w-11 sm:h-15 text-lg sm:text-xl';
+
+            el.className = `rummi-tile font-tile font-extrabold select-none ${sizeClasses} tile-${tile.color} ${isSelected ? 'selected' : ''} ${isFromRack ? 'from-rack-badge' : ''}`;
+            
+            if (tile.isJoker) {
+                el.innerHTML = `<span class="text-xl sm:text-2xl leading-none">☺</span><span class="text-[8px] uppercase tracking-tighter opacity-70 mt-0.5">JOKER</span>`;
+            } else {
+                el.innerHTML = `<span>${tile.number}</span>`;
+            }
+
+            return el;
+        }
+
+        // ==========================================
+        // 3. OVLÁDÁNÍ HLAVNÍHO MENU A REŽIMŮ
+        // ==========================================
+        function setMenuMode(mode) {
+            selectedMenuMode = mode;
+            const tabs = {
+                bot: document.getElementById('tab-mode-bot'),
+                online: document.getElementById('tab-mode-online'),
+                local: document.getElementById('tab-mode-local')
+            };
+            const panels = {
+                bot: document.getElementById('panel-mode-bot'),
+                online: document.getElementById('panel-mode-online'),
+                local: document.getElementById('panel-mode-local')
+            };
+
+            Object.keys(tabs).forEach(k => {
+                if (k === mode) {
+                    tabs[k].className = "py-2 px-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow transition";
+                    panels[k].classList.remove('hidden');
+                } else {
+                    tabs[k].className = "py-2 px-2 rounded-lg text-slate-300 hover:text-white text-xs sm:text-sm font-semibold transition";
+                    panels[k].classList.add('hidden');
+                }
+            });
+            playSound('click');
+        }
+
+        document.getElementById('tab-mode-bot').addEventListener('click', () => setMenuMode('bot'));
+        document.getElementById('tab-mode-online').addEventListener('click', () => setMenuMode('online'));
+        document.getElementById('tab-mode-local').addEventListener('click', () => setMenuMode('local'));
+
+        // Výběr počtu botů
+        document.querySelectorAll('.bot-count-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedBotCount = parseInt(btn.dataset.botCount, 10);
+                document.querySelectorAll('.bot-count-btn').forEach(b => {
+                    b.className = "bot-count-btn py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-white/10 transition";
+                });
+                btn.className = "bot-count-btn py-2.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm transition";
+                playSound('click');
+            });
+        });
+
+        function getPlayerNickname() {
+            const val = document.getElementById('input-player-name').value.trim();
+            return val || "Hráč 1";
+        }
+
+        // --- START HRY PROTI BOTOVI ---
+        document.getElementById('btn-start-bot-game').addEventListener('click', () => {
+            const humanName = getPlayerNickname();
+            const botNames = ["Bot Karel", "Bot Eliška", "Bot Matěj"];
+            const deck = createShuffledDeck();
+
+            myPlayerId = 'human_1';
+            const players = [
+                {
+                    id: myPlayerId,
+                    name: humanName,
+                    isBot: false,
+                    hasInitialMeld: false,
+                    rack: deck.splice(0, 14)
+                }
+            ];
+
+            for (let i = 0; i < selectedBotCount; i++) {
+                players.push({
+                    id: `bot_${i + 1}`,
+                    name: botNames[i],
+                    isBot: true,
+                    hasInitialMeld: false,
+                    rack: deck.splice(0, 14)
+                });
+            }
+
+            gameState = {
+                mode: 'bot',
+                roomCode: null,
+                status: 'playing',
+                players,
+                pool: deck,
+                board: [],
+                turnIndex: 0,
+                winnerId: null,
+                lastAction: `Hra proti ${selectedBotCount === 1 ? 'AI Botovi' : selectedBotCount + ' AI Botům'} začala!`
+            };
+
+            document.getElementById('header-mode-badge').textContent = "VS AI BOT";
+            document.getElementById('btn-leave-room').classList.remove('hidden');
+            playSound('turn');
+            applyNewGameState(gameState, true);
+        });
+
+        // --- START LOKÁLNÍ HRY PASS & PLAY ---
+        document.getElementById('btn-start-local-game').addEventListener('click', () => {
+            const humanName = getPlayerNickname();
+            const extraInputs = Array.from(document.querySelectorAll('.local-p-name'))
+                .map(inp => inp.value.trim())
+                .filter(name => name.length > 0);
+
+            if (extraInputs.length === 0) {
+                showToast("Zadej jméno alespoň jednoho dalšího hráče.", "warning");
+                return;
+            }
+
+            const deck = createShuffledDeck();
+            const allNames = [humanName, ...extraInputs].slice(0, 4);
+
+            const players = allNames.map((name, idx) => ({
+                id: `local_${idx + 1}`,
+                name,
+                isBot: false,
+                hasInitialMeld: false,
+                rack: deck.splice(0, 14)
+            }));
+
+            myPlayerId = players[0].id;
+            gameState = {
+                mode: 'local',
+                roomCode: null,
+                status: 'playing',
+                players,
+                pool: deck,
+                board: [],
+                turnIndex: 0,
+                winnerId: null,
+                lastAction: "Lokální hra na jednom zařízení začala!"
+            };
+
+            document.getElementById('header-mode-badge').textContent = "PASS & PLAY";
+            document.getElementById('btn-leave-room').classList.remove('hidden');
+            playSound('turn');
+            applyNewGameState(gameState, true);
+        });
+
+        // ==========================================
+        // 4. ONLINE P2P MULTIPLAYER PŘES PEERJS (WEBRTC)
+        // ==========================================
+        function cleanupPeer() {
+            if (botTurnTimeout) {
+                clearTimeout(botTurnTimeout);
+                botTurnTimeout = null;
+            }
+            if (hostConnection) {
+                try { hostConnection.close(); } catch (e) {}
+                hostConnection = null;
+            }
+            clientConnections.forEach(conn => {
+                try { conn.close(); } catch (e) {}
+            });
+            clientConnections = [];
+            if (peer) {
+                try { peer.destroy(); } catch (e) {}
+                peer = null;
+            }
+            isP2PHost = false;
+        }
+
+        function generateRoomCode() {
+            const num = Math.floor(1000 + Math.random() * 9000);
+            return `RUMMI-${num}`;
+        }
+
+        // Vytvoření online místnosti (Hostitel)
+        document.getElementById('btn-create-p2p-room').addEventListener('click', () => {
+            if (typeof Peer === 'undefined') {
+                showToast("Knihovna PeerJS se nenačetla (zkontroluj internet). Pro offline hru použij režim Proti Botovi.", "error");
+                return;
+            }
+
+            cleanupPeer();
+            const playerName = getPlayerNickname();
+            const roomCode = generateRoomCode();
+            const peerId = `cz-rummikub-p2p-${roomCode.toLowerCase()}`;
+
+            const btnCreate = document.getElementById('btn-create-p2p-room');
+            btnCreate.disabled = true;
+            btnCreate.textContent = "Zakládám místnost...";
+
+            try {
+                peer = new Peer(peerId, { debug: 1 });
+
+                peer.on('open', () => {
+                    btnCreate.disabled = false;
+                    btnCreate.textContent = "+ Vytvořit online místnost";
+                    isP2PHost = true;
+                    myPlayerId = 'host_1';
+
+                    gameState = {
+                        mode: 'online',
+                        roomCode,
+                        status: 'lobby',
+                        players: [
+                            {
+                                id: myPlayerId,
+                                name: playerName,
+                                isBot: false,
+                                hasInitialMeld: false,
+                                rack: []
+                            }
+                        ],
+                        pool: [],
+                        board: [],
+                        turnIndex: 0,
+                        winnerId: null,
+                        lastAction: "Místnost vytvořena."
+                    };
+
+                    document.getElementById('header-mode-badge').textContent = "ONLINE P2P";
+                    document.getElementById('header-room-info').classList.remove('hidden');
+                    document.getElementById('header-room-code').textContent = roomCode;
+                    document.getElementById('btn-leave-room').classList.remove('hidden');
+
+                    playSound('turn');
+                    switchScreen('lobby');
+                    renderLobby();
+                });
+
+                // Příchozí spojení od kamarádů
+                peer.on('connection', (conn) => {
+                    conn.on('open', () => {
+                        conn.on('data', (msg) => handleHostReceivedMessage(conn, msg));
+                    });
+                    conn.on('close', () => {
+                        clientConnections = clientConnections.filter(c => c !== conn);
+                        if (gameState && gameState.status === 'lobby' && conn.playerId) {
+                            gameState.players = gameState.players.filter(p => p.id !== conn.playerId);
+                            broadcastGameState();
+                            renderLobby();
+                        }
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    console.error("PeerJS Host Error:", err);
+                    btnCreate.disabled = false;
+                    btnCreate.textContent = "+ Vytvořit online místnost";
+                    showToast("Chyba P2P sítě (" + err.type + "). Zkus to znovu nebo hraj proti Botovi.", "error");
+                });
+            } catch (e) {
+                btnCreate.disabled = false;
+                btnCreate.textContent = "+ Vytvořit online místnost";
+                showToast("Nepodařilo se spustit WebRTC spojení.", "error");
+            }
+        });
+
+        // Připojení k online místnosti (Klient)
+        document.getElementById('btn-join-p2p-room').addEventListener('click', () => {
+            if (typeof Peer === 'undefined') {
+                showToast("Knihovna PeerJS se nenačetla. Zkontroluj připojení k internetu.", "error");
+                return;
+            }
+
+            let rawCode = document.getElementById('input-room-code').value.trim().toUpperCase();
+            if (!rawCode) {
+                showToast("Zadej kód místnosti (např. RUMMI-4821).", "warning");
+                return;
+            }
+            if (!rawCode.startsWith('RUMMI-') && /^\d{4}$/.test(rawCode)) {
+                rawCode = `RUMMI-${rawCode}`;
+            }
+
+            cleanupPeer();
+            const playerName = getPlayerNickname();
+            const hostPeerId = `cz-rummikub-p2p-${rawCode.toLowerCase()}`;
+
+            const btnJoin = document.getElementById('btn-join-p2p-room');
+            btnJoin.disabled = true;
+            btnJoin.textContent = "Připojuji...";
+
+            peer = new Peer({ debug: 1 });
+
+            peer.on('open', (myClientPeerId) => {
+                myPlayerId = myClientPeerId;
+                hostConnection = peer.connect(hostPeerId, { reliable: true });
+
+                hostConnection.on('open', () => {
+                    btnJoin.disabled = false;
+                    btnJoin.textContent = "Připojit se";
+
+                    // Pošleme žádost o vstup do místnosti
+                    hostConnection.send({
+                        type: 'JOIN_REQUEST',
+                        playerId: myPlayerId,
+                        name: playerName
+                    });
+                });
+
+                hostConnection.on('data', (msg) => {
+                    if (msg.type === 'JOIN_REJECTED') {
+                        showToast(msg.reason || "Připojení bylo odmítnuto.", "error");
+                        cleanupPeer();
+                        return;
+                    }
+                    if (msg.type === 'STATE_UPDATE') {
+                        const prevTurn = gameState ? gameState.turnIndex : -1;
+                        const prevStatus = gameState ? gameState.status : null;
+                        gameState = msg.state;
+
+                        document.getElementById('header-mode-badge').textContent = "ONLINE P2P";
+                        document.getElementById('header-room-info').classList.remove('hidden');
+                        document.getElementById('header-room-code').textContent = gameState.roomCode;
+                        document.getElementById('btn-leave-room').classList.remove('hidden');
+
+                        const turnChanged = prevTurn !== gameState.turnIndex || prevStatus !== gameState.status;
+                        applyNewGameState(gameState, turnChanged);
+                    }
+                });
+
+                hostConnection.on('close', () => {
+                    showToast("Hostitel ukončil hru nebo se odpojil.", "warning");
+                    leaveCurrentGame();
+                });
+            });
+
+            peer.on('error', (err) => {
+                console.error("PeerJS Client Error:", err);
+                btnJoin.disabled = false;
+                btnJoin.textContent = "Připojit se";
+                showToast("Místnost nenalezena nebo nelze navázat P2P spojení.", "error");
+            });
+        });
+
+        // Zpracování zpráv na straně Hostitele
+        function handleHostReceivedMessage(conn, msg) {
+            if (!isP2PHost || !gameState) return;
+
+            if (msg.type === 'JOIN_REQUEST') {
+                if (gameState.status !== 'lobby') {
+                    conn.send({ type: 'JOIN_REJECTED', reason: "V této místnosti už hra probíhá." });
+                    return;
+                }
+                if (gameState.players.length >= 4) {
+                    conn.send({ type: 'JOIN_REJECTED', reason: "Místnost je už plná (max. 4 hráči)." });
+                    return;
+                }
+
+                conn.playerId = msg.playerId;
+                clientConnections.push(conn);
+
+                gameState.players.push({
+                    id: msg.playerId,
+                    name: msg.name,
+                    isBot: false,
+                    hasInitialMeld: false,
+                    rack: []
+                });
+
+                playSound('place');
+                showToast(`${msg.name} se připojil do místnosti!`, "success");
+                broadcastGameState();
+                renderLobby();
+            } else if (msg.type === 'PLAYER_ACTION') {
+                // Klient poslal dokončený tah nebo líznutí kamene
+                const prevTurn = gameState.turnIndex;
+                const prevStatus = gameState.status;
+                gameState = msg.newState;
+                broadcastGameState();
+                const turnChanged = prevTurn !== gameState.turnIndex || prevStatus !== gameState.status;
+                applyNewGameState(gameState, turnChanged);
+            } else if (msg.type === 'REQUEST_REMATCH') {
+                startOnlineP2PMatch();
+            }
+        }
+
+        function broadcastGameState() {
+            if (!isP2PHost || !gameState) return;
+            clientConnections.forEach(conn => {
+                if (conn.open) {
+                    conn.send({ type: 'STATE_UPDATE', state: gameState });
+                }
+            });
+        }
+
+        // Vykreslení P2P Lobby
+        function renderLobby() {
+            if (!gameState) return;
+            document.getElementById('lobby-room-code').textContent = gameState.roomCode;
+            document.getElementById('lobby-player-count').textContent = gameState.players.length;
+
+            const listEl = document.getElementById('lobby-players-list');
+            listEl.innerHTML = '';
+
+            gameState.players.forEach((p, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-800/80 border border-white/10 rounded-xl px-4 py-3';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center font-bold text-sm">
+                            ${p.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <span class="font-semibold text-white text-sm">${escapeHtml(p.name)}</span>
+                            ${idx === 0 ? '<span class="ml-1.5 text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded">Hostitel</span>' : ''}
+                            ${p.id === myPlayerId ? '<span class="ml-1 text-xs text-slate-400">(Ty)</span>' : ''}
+                        </div>
+                    </div>
+                    <span class="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/30">✓ Připojen</span>
+                `;
+                listEl.appendChild(row);
+            });
+
+            const btnStart = document.getElementById('btn-start-p2p-match');
+            const waitMsg = document.getElementById('lobby-wait-msg');
+
+            if (isP2PHost) {
+                btnStart.classList.remove('hidden');
+                btnStart.disabled = gameState.players.length < 2;
+                waitMsg.textContent = gameState.players.length < 2
+                    ? "Čeká se na připojení alespoň 1 kamaráda..."
+                    : "Vše připraveno! Můžeš spustit hru.";
+            } else {
+                btnStart.classList.add('hidden');
+                waitMsg.textContent = "Čeká se, až hostitel spustí hru...";
+            }
+        }
+
+        function startOnlineP2PMatch() {
+            if (!isP2PHost || !gameState) return;
+            const deck = createShuffledDeck();
+            gameState.players = gameState.players.map(p => ({
+                ...p,
+                hasInitialMeld: false,
+                rack: deck.splice(0, 14)
+            }));
+            gameState.pool = deck;
+            gameState.board = [];
+            gameState.status = 'playing';
+            gameState.turnIndex = Math.floor(Math.random() * gameState.players.length);
+            gameState.winnerId = null;
+            gameState.lastAction = "Online hra začala!";
+
+            broadcastGameState();
+            applyNewGameState(gameState, true);
+        }
+
+        document.getElementById('btn-start-p2p-match').addEventListener('click', startOnlineP2PMatch);
+
+        // Kopírování kódu a odkazu
+        document.getElementById('btn-copy-code').addEventListener('click', () => {
+            if (!gameState?.roomCode) return;
+            copyTextFallback(gameState.roomCode);
+            showToast(`Kód ${gameState.roomCode} zkopírován!`, "success");
+        });
+
+        document.getElementById('btn-copy-link').addEventListener('click', () => {
+            if (!gameState?.roomCode) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', gameState.roomCode);
+            copyTextFallback(url.toString());
+            showToast("Přímý odkaz s kódem místnosti zkopírován!", "success");
+        });
+
+        function copyTextFallback(text) {
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            playSound('click');
+        }
+
+        // ==========================================
+        // 5. SYNCHRONIZACE HERNÍHO STAVU A TAHY
+        // ==========================================
+        function applyNewGameState(state, turnChanged) {
+            gameState = state;
+
+            if (state.status === 'lobby') {
+                switchScreen('lobby');
+                document.getElementById('modal-gameover').classList.add('hidden');
+                renderLobby();
+                return;
+            }
+
+            switchScreen('game');
+            document.getElementById('modal-gameover').classList.add('hidden');
+
+            // V režimu Pass & Play přepneme myPlayerId na aktuálního hráče a zobrazíme krycí obrazovku
+            if (state.mode === 'local' && state.status === 'playing' && turnChanged) {
+                const currentPlayer = state.players[state.turnIndex];
+                myPlayerId = currentPlayer.id;
+                document.getElementById('pass-next-player-name').textContent = currentPlayer.name;
+                document.getElementById('modal-pass-device').classList.remove('hidden');
+            }
+
+            const activePlayer = state.players[state.turnIndex];
+            const isMyTurn = state.status === 'playing' && activePlayer?.id === myPlayerId;
+            const me = state.players.find(p => p.id === myPlayerId);
+
+            if (isMyTurn && turnChanged && state.mode !== 'local') {
+                playSound('turn');
+                showToast("Jsi na tahu!", "success");
+            }
+
+            // Reset lokálního pracovního stavu na začátek tahu
+            if (!localTurnState || !isMyTurn || turnChanged) {
+                localTurnState = {
+                    board: JSON.parse(JSON.stringify(state.board || [])),
+                    rack: JSON.parse(JSON.stringify(me ? me.rack : [])),
+                    staging: [],
+                    hasInitialMeld: me ? me.hasInitialMeld : false
+                };
+                selectedTileInfo = null;
+            }
+
+            renderGame();
+
+            if (state.status === 'finished') {
+                renderGameOver();
+                return;
+            }
+
+            // Pokud je na tahu AI Bot, spustíme jeho tah s krátkou animovanou prodlevou
+            if (state.mode === 'bot' && activePlayer?.isBot && state.status === 'playing') {
+                if (botTurnTimeout) clearTimeout(botTurnTimeout);
+                botTurnTimeout = setTimeout(() => executeBotTurn(activePlayer), 1150);
+            }
+        }
+
+        document.getElementById('btn-reveal-pass-turn').addEventListener('click', () => {
+            document.getElementById('modal-pass-device').classList.add('hidden');
+            playSound('turn');
+            renderGame();
+        });
+
+        // Odeslání změny stavu (lokálně / P2P hostitel / P2P klient)
+        function commitStateTransition(newState) {
+            if (newState.mode === 'online') {
+                if (isP2PHost) {
+                    gameState = newState;
+                    broadcastGameState();
+                    applyNewGameState(gameState, true);
+                } else if (hostConnection && hostConnection.open) {
+                    hostConnection.send({ type: 'PLAYER_ACTION', newState });
+                }
+            } else {
+                // Režim Bot nebo Pass & Play
+                applyNewGameState(newState, true);
+            }
+        }
+
+        function leaveCurrentGame() {
+            cleanupPeer();
+            gameState = null;
+            localTurnState = null;
+            selectedTileInfo = null;
+            document.getElementById('header-mode-badge').textContent = "CZ";
+            document.getElementById('header-room-info').classList.add('hidden');
+            document.getElementById('btn-leave-room').classList.add('hidden');
+            document.getElementById('modal-gameover').classList.add('hidden');
+            document.getElementById('modal-pass-device').classList.add('hidden');
+            switchScreen('home');
+        }
+
+        document.getElementById('btn-leave-room').addEventListener('click', leaveCurrentGame);
+        document.getElementById('btn-back-to-menu').addEventListener('click', leaveCurrentGame);
+
+        // ==========================================
+        // 6. VYKRESLOVÁNÍ HERNÍHO STOLU, PRACOVNÍ PLOCHY A STOJÁNKU
+        // ==========================================
+        function renderGame() {
+            if (!gameState || !localTurnState) return;
+            const activePlayer = gameState.players[gameState.turnIndex];
+            const isMyTurn = gameState.status === 'playing' && activePlayer?.id === myPlayerId;
+            const meServer = gameState.players.find(p => p.id === myPlayerId);
+
+            // 1. Horní lišta hráčů
+            const playersBar = document.getElementById('game-players-bar');
+            playersBar.innerHTML = '';
+            gameState.players.forEach((p, idx) => {
+                const isCurrent = idx === gameState.turnIndex && gameState.status === 'playing';
+                const tileCount = p.id === myPlayerId ? localTurnState.rack.length : p.rack.length;
+
+                const badge = document.createElement('div');
+                badge.className = `flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition shrink-0 ${
+                    isCurrent 
+                        ? 'bg-amber-500/25 border-amber-400 text-white font-bold turn-active-badge' 
+                        : 'bg-slate-900/60 border-white/10 text-slate-300'
+                }`;
+                badge.innerHTML = `
+                    <span class="w-2 h-2 rounded-full ${isCurrent ? 'bg-amber-400' : 'bg-slate-500'}"></span>
+                    <span>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}${p.id === myPlayerId && gameState.mode !== 'local' ? ' (Ty)' : ''}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-black/40 font-tile text-amber-300">${tileCount}</span>
+                `;
+                playersBar.appendChild(badge);
+            });
+
+            // 2. Bank a stav prvního vyložení
+            document.getElementById('pool-count').textContent = gameState.pool.length;
+            document.getElementById('last-action-log').textContent = gameState.lastAction || '';
+
+            const meldBadge = document.getElementById('meld-status-badge');
+            if (meServer?.hasInitialMeld) {
+                meldBadge.textContent = "✓ První vyložení splněno (můžeš měnit stůl)";
+                meldBadge.className = "text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 font-medium";
+            } else {
+                meldBadge.textContent = "První vyložení: min. 30 bodů z ruky";
+                meldBadge.className = "text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 font-medium";
+            }
+
+            // 3. Instrukce a ovládací prvky tahu
+            const instText = document.getElementById('turn-instruction-text');
+            const pointsBadge = document.getElementById('current-turn-points');
+
+            document.getElementById('btn-reset-turn').disabled = !isMyTurn;
+            document.getElementById('btn-draw-tile').disabled = !isMyTurn;
+            document.getElementById('btn-commit-turn').disabled = !isMyTurn;
+
+            if (isMyTurn) {
+                instText.innerHTML = `<strong class="text-amber-300">Jsi na tahu (${escapeHtml(meServer?.name || '')})!</strong> Vylož kameny na stůl nebo klikni na <em>Líznout kámen</em>.`;
+                if (!localTurnState.hasInitialMeld) {
+                    const pts = calculateNewSetsPoints();
+                    pointsBadge.classList.remove('hidden');
+                    pointsBadge.textContent = `Body z ruky: ${pts} / 30`;
+                    pointsBadge.className = pts >= 30
+                        ? "text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-950/90 text-emerald-300 border border-emerald-400/50"
+                        : "text-xs font-bold px-2.5 py-1 rounded-lg bg-black/45 text-amber-300 border border-amber-400/30";
+                } else {
+                    pointsBadge.classList.add('hidden');
+                }
+            } else {
+                instText.innerHTML = activePlayer?.isBot
+                    ? `<strong class="text-amber-300">🤖 ${escapeHtml(activePlayer.name)} přemýšlí...</strong>`
+                    : `Právě hraje <strong class="text-white">${escapeHtml(activePlayer?.name || '')}</strong>...`;
+                pointsBadge.classList.add('hidden');
+            }
+
+            // Viditelnost kontextových tlačítek pro vybraný kámen
+            const btnNewSet = document.getElementById('btn-new-set-from-selected');
+            const btnToStaging = document.getElementById('btn-move-to-staging');
+            const btnToRack = document.getElementById('btn-return-to-rack');
+
+            btnNewSet.classList.toggle('hidden', !(isMyTurn && selectedTileInfo));
+            btnToStaging.classList.toggle('hidden', !(isMyTurn && selectedTileInfo && selectedTileInfo.source === 'board' && localTurnState.hasInitialMeld));
+            btnToRack.classList.toggle('hidden', !(
+                isMyTurn &&
+                selectedTileInfo &&
+                (selectedTileInfo.source === 'board' || selectedTileInfo.source === 'staging') &&
+                isTileFromCurrentTurnRack(selectedTileInfo.tile.id)
+            ));
+
+            // 4. Pracovní odkládací plocha (zobrazí se, pokud je na ní nějaký kámen nebo má hráč vybraný kámen ze stolu)
+            renderStagingArea(isMyTurn);
+
+            // 5. Herní sestavy na stole
+            renderBoardSets(isMyTurn);
+
+            // 6. Stojánek hráče
+            renderPlayerRack(isMyTurn);
+        }
+
+        function isTileFromCurrentTurnRack(tileId) {
+            if (!gameState || !myPlayerId) return false;
+            const meServer = gameState.players.find(p => p.id === myPlayerId);
+            if (!meServer) return false;
+            return meServer.rack.some(t => t.id === tileId);
+        }
+
+        function calculateNewSetsPoints() {
+            if (!gameState || !localTurnState) return 0;
+            const initialBoardIds = new Set((gameState.board || []).map(s => s.id));
+            let total = 0;
+
+            for (const setObj of localTurnState.board) {
+                if (!initialBoardIds.has(setObj.id)) {
+                    const validation = validateSet(setObj.tiles);
+                    if (validation.valid) {
+                        total += validation.points;
+                    }
+                }
+            }
+            return total;
+        }
+
+        function renderStagingArea(isMyTurn) {
+            const wrapper = document.getElementById('staging-area-wrapper');
+            const container = document.getElementById('staging-tiles-container');
+            container.innerHTML = '';
+
+            const showStaging = isMyTurn && localTurnState.hasInitialMeld && (
+                localTurnState.staging.length > 0 ||
+                (selectedTileInfo && selectedTileInfo.source === 'board')
+            );
+
+            wrapper.classList.toggle('hidden', !showStaging);
+            if (!showStaging) return;
+
+            // Kliknutí na odkládací plochu přesune vybraný kámen ze stolu sem
+            wrapper.onclick = (e) => {
+                if (e.target !== wrapper && e.target !== container) return;
+                if (selectedTileInfo && selectedTileInfo.source === 'board') {
+                    moveBoardTileToStaging(selectedTileInfo.setIndex, selectedTileInfo.tileIndex);
+                }
+            };
+
+            wrapper.ondragover = (e) => {
+                e.preventDefault();
+                wrapper.classList.add('drag-over');
+            };
+            wrapper.ondragleave = () => wrapper.classList.remove('drag-over');
+            wrapper.ondrop = (e) => {
+                e.preventDefault();
+                wrapper.classList.remove('drag-over');
+                const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+                if (payload.source === 'board') {
+                    moveBoardTileToStaging(payload.setIndex, payload.tileIndex);
+                }
+            };
+
+            if (localTurnState.staging.length === 0) {
+                const hint = document.createElement('span');
+                hint.className = 'text-xs text-amber-200/50 italic px-2';
+                hint.textContent = 'Přetáhni sem kámen ze stolu nebo klikni na „Odložit na pracovní plochu“...';
+                container.appendChild(hint);
+                return;
+            }
+
+            localTurnState.staging.forEach((tile, idx) => {
+                const isSelected = selectedTileInfo && selectedTileInfo.source === 'staging' && selectedTileInfo.tileIndex === idx;
+                const tileEl = createTileElement(tile, {
+                    isSelected,
+                    isFromRack: isTileFromCurrentTurnRack(tile.id),
+                    small: true
+                });
+
+                tileEl.draggable = true;
+                tileEl.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', JSON.stringify({
+                        source: 'staging',
+                        tileIndex: idx
+                    }));
+                });
+
+                tileEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (isSelected) {
+                        selectedTileInfo = null;
+                    } else {
+                        selectedTileInfo = { source: 'staging', tileIndex: idx, tile };
+                    }
+                    playSound('click');
+                    renderGame();
+                });
+
+                container.appendChild(tileEl);
+            });
+        }
+
+        function renderBoardSets(isMyTurn) {
+            const container = document.getElementById('board-sets-container');
+            container.innerHTML = '';
+
+            const initialBoardIds = new Set((gameState.board || []).map(s => s.id));
+
+            if (localTurnState.board.length === 0) {
+                const emptyHint = document.createElement('div');
+                emptyHint.className = 'w-full text-center py-12 text-white/35 text-sm border-2 border-dashed border-white/15 rounded-2xl cursor-pointer hover:border-amber-400/40 transition';
+                emptyHint.textContent = isMyTurn 
+                    ? 'Stůl je zatím prázdný. Vyber kámen ze stojánku a klikni sem pro vyložení první sestavy!' 
+                    : 'Na stole zatím nejsou žádné vyložené kameny.';
+                
+                if (isMyTurn) {
+                    emptyHint.addEventListener('click', () => {
+                        if (selectedTileInfo) createNewSetWithTile(selectedTileInfo);
+                    });
+                    emptyHint.addEventListener('dragover', (e) => e.preventDefault());
+                    emptyHint.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+                        createNewSetWithTile(payload);
+                    });
+                }
+                container.appendChild(emptyHint);
+                return;
+            }
+
+            localTurnState.board.forEach((setObj, setIndex) => {
+                const validation = validateSet(setObj.tiles);
+                const isOriginalSet = initialBoardIds.has(setObj.id);
+                const isLockedForInitialMeld = isMyTurn && !localTurnState.hasInitialMeld && isOriginalSet;
+
+                const setEl = document.createElement('div');
+                setEl.className = `board-set ${validation.valid ? 'valid-set' : 'invalid-set'} ${isLockedForInitialMeld ? 'opacity-80' : ''}`;
+                if (!validation.valid) {
+                    setEl.title = validation.reason;
+                }
+
+                // Kliknutí na samotnou sestavu (vloží vybraný kámen na konec)
+                setEl.addEventListener('click', (e) => {
+                    if (!isMyTurn || !selectedTileInfo) return;
+                    if (e.target !== setEl) return;
+
+                    if (isLockedForInitialMeld) {
+                        playSound('error');
+                        showToast("Nejdříve musíš vyložit 30 bodů ze svého stojánku, pak můžeš upravovat sestavy na stole!", "warning");
+                        return;
+                    }
+                    moveTileToSet(selectedTileInfo, setIndex, setObj.tiles.length);
+                });
+
+                // Drag & Drop na sestavu
+                if (isMyTurn && !isLockedForInitialMeld) {
+                    setEl.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        setEl.classList.add('drag-over');
+                    });
+                    setEl.addEventListener('dragleave', () => setEl.classList.remove('drag-over'));
+                    setEl.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        setEl.classList.remove('drag-over');
+                        const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+                        moveTileToSet(payload, setIndex, setObj.tiles.length);
+                    });
+                }
+
+                setObj.tiles.forEach((tile, tileIndex) => {
+                    const isSelected = selectedTileInfo && selectedTileInfo.source === 'board' && selectedTileInfo.setIndex === setIndex && selectedTileInfo.tileIndex === tileIndex;
+                    const fromRack = isTileFromCurrentTurnRack(tile.id);
+
+                    const tileEl = createTileElement(tile, {
+                        isSelected,
+                        isFromRack: fromRack,
+                        small: true
+                    });
+
+                    if (isMyTurn) {
+                        tileEl.draggable = !isLockedForInitialMeld;
+                        tileEl.addEventListener('dragstart', (e) => {
+                            if (isLockedForInitialMeld) {
+                                e.preventDefault();
+                                return;
+                            }
+                            e.dataTransfer.setData('text/plain', JSON.stringify({
+                                source: 'board',
+                                setIndex,
+                                tileIndex
+                            }));
+                        });
+
+                        tileEl.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            if (isLockedForInitialMeld) {
+                                playSound('error');
+                                showToast("Nejdříve musíš vyložit alespoň 30 bodů ze svého stojánku!", "warning");
+                                return;
+                            }
+
+                            if (selectedTileInfo) {
+                                if (isSelected) {
+                                    selectedTileInfo = null;
+                                    playSound('click');
+                                    renderGame();
+                                } else {
+                                    // Vloží vybraný kámen za tento kámen (nebo před něj, pokud jde o první kámen)
+                                    const insertPos = tileIndex === 0 ? 0 : tileIndex + 1;
+                                    moveTileToSet(selectedTileInfo, setIndex, insertPos);
+                                }
+                            } else {
+                                selectedTileInfo = {
+                                    source: 'board',
+                                    setIndex,
+                                    tileIndex,
+                                    tile
+                                };
+                                playSound('click');
+                                renderGame();
+                            }
+                        });
+                    }
+
+                    setEl.appendChild(tileEl);
+                });
+
+                container.appendChild(setEl);
+            });
+
+            // Zóna "+ Nová sestava"
+            if (isMyTurn) {
+                const newDropZone = document.createElement('div');
+                newDropZone.className = 'min-h-[62px] px-4 rounded-xl border-2 border-dashed border-white/25 hover:border-amber-400/70 hover:bg-white/5 flex items-center justify-center text-xs text-white/60 hover:text-amber-300 cursor-pointer transition';
+                newDropZone.textContent = '+ Nová sestava';
+                
+                newDropZone.addEventListener('click', () => {
+                    if (!selectedTileInfo) {
+                        showToast("Nejdříve klikni na kámen ze stojánku nebo z pracovní plochy.", "info");
+                        return;
+                    }
+                    createNewSetWithTile(selectedTileInfo);
+                });
+
+                newDropZone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    newDropZone.classList.add('border-amber-400', 'bg-amber-400/10');
+                });
+                newDropZone.addEventListener('dragleave', () => {
+                    newDropZone.classList.remove('border-amber-400', 'bg-amber-400/10');
+                });
+                newDropZone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+                    createNewSetWithTile(payload);
+                });
+
+                container.appendChild(newDropZone);
+            }
+        }
+
+        function renderPlayerRack(isMyTurn) {
+            const rackEl = document.getElementById('player-rack-tiles');
+            rackEl.innerHTML = '';
+
+            if (!localTurnState || localTurnState.rack.length === 0) {
+                rackEl.innerHTML = '<span class="text-xs text-amber-200/50 py-3">Stojánek je prázdný</span>';
+                return;
+            }
+
+            localTurnState.rack.forEach((tile, idx) => {
+                const isSelected = selectedTileInfo && selectedTileInfo.source === 'rack' && selectedTileInfo.tileIndex === idx;
+                const tileEl = createTileElement(tile, { isSelected });
+
+                tileEl.draggable = true;
+                tileEl.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', JSON.stringify({
+                        source: 'rack',
+                        tileIndex: idx
+                    }));
+                });
+
+                tileEl.addEventListener('dragover', (e) => e.preventDefault());
+                tileEl.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+                    if (payload.source === 'rack' && payload.tileIndex !== idx) {
+                        const [moved] = localTurnState.rack.splice(payload.tileIndex, 1);
+                        localTurnState.rack.splice(idx, 0, moved);
+                        selectedTileInfo = null;
+                        playSound('place');
+                        renderGame();
+                    } else if ((payload.source === 'board' || payload.source === 'staging') && isMyTurn) {
+                        returnTileToRack(payload);
+                    }
+                });
+
+                tileEl.addEventListener('click', () => {
+                    if (isSelected) {
+                        selectedTileInfo = null;
+                        playSound('click');
+                        renderGame();
+                        return;
+                    }
+
+                    // Prohození dvou kamenů na stojánku
+                    if (selectedTileInfo && selectedTileInfo.source === 'rack') {
+                        const fromIdx = selectedTileInfo.tileIndex;
+                        const [moved] = localTurnState.rack.splice(fromIdx, 1);
+                        localTurnState.rack.splice(idx, 0, moved);
+                        selectedTileInfo = null;
+                        playSound('place');
+                        renderGame();
+                        return;
+                    }
+
+                    // Vrácení kamene ze stolu / pracovní plochy zpět na stojánek (pokud pochází z ruky v tomto tahu)
+                    if (selectedTileInfo && (selectedTileInfo.source === 'board' || selectedTileInfo.source === 'staging') && isMyTurn) {
+                        returnTileToRack(selectedTileInfo);
+                        return;
+                    }
+
+                    selectedTileInfo = {
+                        source: 'rack',
+                        tileIndex: idx,
+                        tile
+                    };
+                    playSound('click');
+                    renderGame();
+                });
+
+                rackEl.appendChild(tileEl);
+            });
+        }
+
+        // ==========================================
+        // 7. MANIPULACE S KAMENY BĚHEM TAHU
+        // ==========================================
+        function extractTileFromSource(sourceInfo) {
+            if (sourceInfo.source === 'rack') {
+                const [tile] = localTurnState.rack.splice(sourceInfo.tileIndex, 1);
+                return tile;
+            } else if (sourceInfo.source === 'staging') {
+                const [tile] = localTurnState.staging.splice(sourceInfo.tileIndex, 1);
+                return tile;
+            } else if (sourceInfo.source === 'board') {
+                const setObj = localTurnState.board[sourceInfo.setIndex];
+                const [tile] = setObj.tiles.splice(sourceInfo.tileIndex, 1);
+                if (setObj.tiles.length === 0) {
+                    localTurnState.board.splice(sourceInfo.setIndex, 1);
+                }
+                return tile;
+            }
+            return null;
+        }
+
+        function createNewSetWithTile(sourceInfo) {
+            const tile = extractTileFromSource(sourceInfo);
+            if (!tile) return;
+
+            localTurnState.board.push({
+                id: `set_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+                tiles: [tile]
+            });
+
+            selectedTileInfo = null;
+            playSound('place');
+            renderGame();
+        }
+
+        function moveTileToSet(sourceInfo, targetSetIndex, insertPosition) {
+            if (sourceInfo.source === 'board' && sourceInfo.setIndex === targetSetIndex) {
+                const setObj = localTurnState.board[targetSetIndex];
+                const [tile] = setObj.tiles.splice(sourceInfo.tileIndex, 1);
+                const adjustedPos = insertPosition > sourceInfo.tileIndex ? insertPosition - 1 : insertPosition;
+                setObj.tiles.splice(adjustedPos, 0, tile);
+            } else {
+                const targetSet = localTurnState.board[targetSetIndex];
+                const tile = extractTileFromSource(sourceInfo);
+                if (!tile || !targetSet) return;
+                targetSet.tiles.splice(insertPosition, 0, tile);
+            }
+
+            selectedTileInfo = null;
+            playSound('place');
+            renderGame();
+        }
+
+        function moveBoardTileToStaging(setIndex, tileIndex) {
+            const setObj = localTurnState.board[setIndex];
+            if (!setObj) return;
+            const [tile] = setObj.tiles.splice(tileIndex, 1);
+            if (setObj.tiles.length === 0) {
+                localTurnState.board.splice(setIndex, 1);
+            }
+            localTurnState.staging.push(tile);
+            selectedTileInfo = null;
+            playSound('place');
+            renderGame();
+        }
+
+        function returnTileToRack(sourceInfo) {
+            let tile = null;
+            if (sourceInfo.source === 'board') {
+                tile = localTurnState.board[sourceInfo.setIndex]?.tiles[sourceInfo.tileIndex];
+            } else if (sourceInfo.source === 'staging') {
+                tile = localTurnState.staging[sourceInfo.tileIndex];
+            }
+
+            if (!tile) return;
+            if (!isTileFromCurrentTurnRack(tile.id)) {
+                playSound('error');
+                showToast("Tento kámen už ležel na stole na začátku tahu – nemůžeš si ho vzít na stojánek!", "error");
+                return;
+            }
+
+            extractTileFromSource(sourceInfo);
+            localTurnState.rack.push(tile);
+            selectedTileInfo = null;
+            playSound('place');
+            renderGame();
+        }
+
+        // Kontextová tlačítka pod stolem
+        document.getElementById('btn-new-set-from-selected').addEventListener('click', () => {
+            if (selectedTileInfo) createNewSetWithTile(selectedTileInfo);
+        });
+
+        document.getElementById('btn-move-to-staging').addEventListener('click', () => {
+            if (selectedTileInfo && selectedTileInfo.source === 'board') {
+                moveBoardTileToStaging(selectedTileInfo.setIndex, selectedTileInfo.tileIndex);
+            }
+        });
+
+        document.getElementById('btn-return-to-rack').addEventListener('click', () => {
+            if (selectedTileInfo && (selectedTileInfo.source === 'board' || selectedTileInfo.source === 'staging')) {
+                returnTileToRack(selectedTileInfo);
+            }
+        });
+
+        // Řazení stojánku
+        document.getElementById('btn-sort-group').addEventListener('click', () => {
+            if (!localTurnState) return;
+            playSound('click');
+            localTurnState.rack.sort((a, b) => {
+                if (a.isJoker && !b.isJoker) return 1;
+                if (!a.isJoker && b.isJoker) return -1;
+                if (a.number !== b.number) return a.number - b.number;
+                return COLORS.indexOf(a.color) - COLORS.indexOf(b.color);
+            });
+            selectedTileInfo = null;
+            renderGame();
+        });
+
+        document.getElementById('btn-sort-run').addEventListener('click', () => {
+            if (!localTurnState) return;
+            playSound('click');
+            localTurnState.rack.sort((a, b) => {
+                if (a.isJoker && !b.isJoker) return 1;
+                if (!a.isJoker && b.isJoker) return -1;
+                if (a.color !== b.color) return COLORS.indexOf(a.color) - COLORS.indexOf(b.color);
+                return a.number - b.number;
+            });
+            selectedTileInfo = null;
+            renderGame();
+        });
+
+        // ==========================================
+        // 8. POTVRZENÍ TAHU, RESET A LÍZNUTÍ KAMENE
+        // ==========================================
+        document.getElementById('btn-reset-turn').addEventListener('click', () => {
+            if (!gameState || !myPlayerId) return;
+            const meServer = gameState.players.find(p => p.id === myPlayerId);
+            localTurnState = {
+                board: JSON.parse(JSON.stringify(gameState.board || [])),
+                rack: JSON.parse(JSON.stringify(meServer.rack || [])),
+                staging: [],
+                hasInitialMeld: meServer.hasInitialMeld
+            };
+            selectedTileInfo = null;
+            playSound('click');
+            showToast("Stůl i stojánek byly vráceny na začátek tahu.", "info");
+            renderGame();
+        });
+
+        document.getElementById('btn-draw-tile').addEventListener('click', () => {
+            if (!gameState || !myPlayerId) return;
+            const activePlayer = gameState.players[gameState.turnIndex];
+            if (activePlayer?.id !== myPlayerId) return;
+
+            playSound('click');
+            const nextState = JSON.parse(JSON.stringify(gameState));
+            const meIdx = nextState.players.findIndex(p => p.id === myPlayerId);
+            const me = nextState.players[meIdx];
+
+            if (nextState.pool.length > 0) {
+                const drawn = nextState.pool.pop();
+                me.rack.push(drawn);
+                nextState.lastAction = `${me.name} si lízl/a kámen z banku.`;
+            } else {
+                nextState.lastAction = `${me.name} nemohl/a líznout (bank je prázdný).`;
+            }
+
+            nextState.turnIndex = (nextState.turnIndex + 1) % nextState.players.length;
+            commitStateTransition(nextState);
+        });
+
+        document.getElementById('btn-commit-turn').addEventListener('click', () => {
+            if (!gameState || !myPlayerId || !localTurnState) return;
+            const activePlayer = gameState.players[gameState.turnIndex];
+            if (activePlayer?.id !== myPlayerId) return;
+
+            const meServer = gameState.players.find(p => p.id === myPlayerId);
+
+            // 1. Kontrola pracovní plochy – žádný kámen ze stolu nesmí zůstat nezařazený
+            if (localTurnState.staging.length > 0) {
+                playSound('error');
+                showToast("Kámen ze stolu zůstal nezařazený na pracovní ploše! Zařaď ho do sestavy.", "error");
+                return;
+            }
+
+            // 2. Hráč musí vyložit alespoň 1 kámen ze stojánku
+            const tilesPlayedCount = meServer.rack.length - localTurnState.rack.length;
+            if (tilesPlayedCount <= 0) {
+                playSound('error');
+                showToast("Musíš vyložit alespoň 1 kámen ze stojánku, nebo kliknout na 'Líznout kámen'.", "error");
+                return;
+            }
+
+            // 3. Validace všech sestav na stole
+            for (let i = 0; i < localTurnState.board.length; i++) {
+                const res = validateSet(localTurnState.board[i].tiles);
+                if (!res.valid) {
+                    playSound('error');
+                    showToast(`Sestava č. ${i + 1} neplatí: ${res.reason}`, "error");
+                    return;
+                }
+            }
+
+            // 4. Kontrola prvního vyložení (>= 30 bodů)
+            let achievedInitialMeld = localTurnState.hasInitialMeld;
+            let meldLogSuffix = "";
+            if (!achievedInitialMeld) {
+                const points = calculateNewSetsPoints();
+                if (points < 30) {
+                    playSound('error');
+                    showToast(`První vyložení musí mít alespoň 30 bodů (máš ${points}).`, "error");
+                    return;
+                }
+                achievedInitialMeld = true;
+                meldLogSuffix = ` (první vyložení ${points} b.)`;
+            }
+
+            // 5. Sestavení nového stavu hry
+            const nextState = JSON.parse(JSON.stringify(gameState));
+            const meIdx = nextState.players.findIndex(p => p.id === myPlayerId);
+            nextState.board = localTurnState.board;
+            nextState.players[meIdx].rack = localTurnState.rack;
+            nextState.players[meIdx].hasInitialMeld = achievedInitialMeld;
+
+            const hasWon = localTurnState.rack.length === 0;
+            nextState.lastAction = hasWon
+                ? `🏆 ${meServer.name} vyložil/a poslední kámen a vyhrává!`
+                : `${meServer.name} vyložil/a ${tilesPlayedCount} ${tilesPlayedCount === 1 ? 'kámen' : (tilesPlayedCount < 5 ? 'kameny' : 'kamenů')}${meldLogSuffix}.`;
+
+            if (hasWon) {
+                nextState.status = 'finished';
+                nextState.winnerId = myPlayerId;
+                playSound('win');
+            } else {
+                nextState.turnIndex = (nextState.turnIndex + 1) % nextState.players.length;
+                playSound('place');
+            }
+
+            commitStateTransition(nextState);
+        });
+
+        // ==========================================
+        // 9. CHYTRÝ AI BOT (SKUPINY, POSTUPKY, ŽOLÍCI I PŘIKLÁDÁNÍ)
+        // ==========================================
+        function executeBotTurn(botPlayer) {
+            if (!gameState || gameState.status !== 'playing') return;
+            const currentPlayer = gameState.players[gameState.turnIndex];
+            if (!currentPlayer || currentPlayer.id !== botPlayer.id) return;
+
+            const nextState = JSON.parse(JSON.stringify(gameState));
+            const botIdx = nextState.players.findIndex(p => p.id === botPlayer.id);
+            const bot = nextState.players[botIdx];
+
+            // 1. Najdeme všechny možné nové sestavy ze stojánku bota
+            const found = findBestMeldCombination(bot.rack);
+
+            if (!bot.hasInitialMeld) {
+                // Bot ještě nevyložil 30 bodů -> potřebuje sestavy v součtu >= 30
+                if (found.totalPoints >= 30 && found.sets.length > 0) {
+                    const usedIds = new Set();
+                    found.sets.forEach(tiles => {
+                        tiles.forEach(t => usedIds.add(t.id));
+                        nextState.board.push({
+                            id: `set_bot_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+                            tiles
+                        });
+                    });
+                    bot.rack = bot.rack.filter(t => !usedIds.has(t.id));
+                    bot.hasInitialMeld = true;
+                    nextState.lastAction = `🤖 ${bot.name} splnil/a první vyložení (${found.sets.length} sestavy, ${found.totalPoints} b.).`;
+                    playSound('place');
+                } else {
+                    // Nemá 30 bodů -> lízne kámen
+                    botDrawTile(nextState, bot);
+                }
+            } else {
+                // Bot už má první vyložení -> vyloží nové sestavy z ruky A ZÁROVEŇ přiloží jednotlivé kameny ke stolu
+                let playedAny = false;
+                let playedCount = 0;
+
+                if (found.sets.length > 0) {
+                    const usedIds = new Set();
+                    found.sets.forEach(tiles => {
+                        tiles.forEach(t => usedIds.add(t.id));
+                        playedCount += tiles.length;
+                        nextState.board.push({
+                            id: `set_bot_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+                            tiles
+                        });
+                    });
+                    bot.rack = bot.rack.filter(t => !usedIds.has(t.id));
+                    playedAny = true;
+                }
+
+                // Zkusíme přiložit zbývající kameny bota k existujícím sestavám na stole
+                let attachedInPass = true;
+                while (attachedInPass && bot.rack.length > 0) {
+                    attachedInPass = false;
+                    for (let rIdx = 0; rIdx < bot.rack.length; rIdx++) {
+                        const candidate = bot.rack[rIdx];
+                        // Žolíka nepřikládáme naslepo jako osamocený přídavek, šetříme ho
+                        if (candidate.isJoker) continue;
+
+                        for (let bIdx = 0; bIdx < nextState.board.length; bIdx++) {
+                            const boardSet = nextState.board[bIdx];
+                            // Zkusíme přidat na konec sestavy
+                            const tryEnd = [...boardSet.tiles, candidate];
+                            if (validateSet(tryEnd).valid) {
+                                boardSet.tiles = tryEnd;
+                                bot.rack.splice(rIdx, 1);
+                                playedAny = true;
+                                playedCount++;
+                                attachedInPass = true;
+                                break;
+                            }
+                            // Zkusíme přidat na začátek sestavy (důležité pro postupky)
+                            const tryStart = [candidate, ...boardSet.tiles];
+                            if (validateSet(tryStart).valid) {
+                                boardSet.tiles = tryStart;
+                                bot.rack.splice(rIdx, 1);
+                                playedAny = true;
+                                playedCount++;
+                                attachedInPass = true;
+                                break;
+                            }
+                        }
+                        if (attachedInPass) break;
+                    }
+                }
+
+                if (playedAny) {
+                    nextState.lastAction = `🤖 ${bot.name} vyložil/a ${playedCount} ${playedCount === 1 ? 'kámen' : (playedCount < 5 ? 'kameny' : 'kamenů')}.`;
+                    playSound('place');
+                } else {
+                    botDrawTile(nextState, bot);
+                }
+            }
+
+            // Kontrola vítězství bota
+            if (bot.rack.length === 0) {
+                nextState.status = 'finished';
+                nextState.winnerId = bot.id;
+                nextState.lastAction = `🏆 ${bot.name} vyložil/a všechny kameny a vyhrává!`;
+                playSound('win');
+            } else {
+                nextState.turnIndex = (nextState.turnIndex + 1) % nextState.players.length;
+            }
+
+            applyNewGameState(nextState, true);
+        }
+
+        function botDrawTile(state, bot) {
+            if (state.pool.length > 0) {
+                const drawn = state.pool.pop();
+                bot.rack.push(drawn);
+                state.lastAction = `🤖 ${bot.name} si lízl/a kámen z banku.`;
+            } else {
+                state.lastAction = `🤖 ${bot.name} nemohl/a hrát (bank je prázdný).`;
+            }
+        }
+
+        /**
+         * Hledá disjunktní kombinaci platných sestav (skupin a postupek vč. žolíků) v ruce bota
+         * s maximálním bodovým ziskem.
+         */
+        function findBestMeldCombination(rack) {
+            const available = [...rack];
+            const sets = [];
+            let totalPoints = 0;
+
+            // Opakovaně hledáme nejlepší jednotlivou sestavu ze zbývajících kamenů
+            while (available.length >= 3) {
+                const bestSingle = findHighestScoringSingleSet(available);
+                if (!bestSingle) break;
+
+                sets.push(bestSingle.tiles);
+                totalPoints += bestSingle.points;
+                const usedIds = new Set(bestSingle.tiles.map(t => t.id));
+                for (let i = available.length - 1; i >= 0; i--) {
+                    if (usedIds.has(available[i].id)) {
+                        available.splice(i, 1);
+                    }
+                }
+            }
+
+            return { sets, totalPoints };
+        }
+
+        function findHighestScoringSingleSet(tiles) {
+            const jokers = tiles.filter(t => t.isJoker);
+            const normals = tiles.filter(t => !t.isJoker);
+            let best = null;
+
+            // 1. Hledání skupin (stejné číslo, různé barvy)
+            for (let num = 1; num <= 13; num++) {
+                const byNum = [];
+                const seenColors = new Set();
+                for (const t of normals) {
+                    if (t.number === num && !seenColors.has(t.color)) {
+                        seenColors.add(t.color);
+                        byNum.push(t);
+                    }
+                }
+                if (byNum.length >= 3) {
+                    const pts = num * byNum.length;
+                    if (!best || pts > best.points) {
+                        best = { tiles: byNum, points: pts };
+                    }
+                } else if (byNum.length === 2 && jokers.length >= 1) {
+                    const candidate = [...byNum, jokers[0]];
+                    const pts = num * 3;
+                    if (!best || pts > best.points) {
+                        best = { tiles: candidate, points: pts };
+                    }
+                }
+            }
+
+            // 2. Hledání postupek (stejná barva, po sobě jdoucí čísla)
+            for (const color of COLORS) {
+                const colorMap = new Map();
+                normals.filter(t => t.color === color).forEach(t => {
+                    if (!colorMap.has(t.number)) colorMap.set(t.number, t);
+                });
+
+                for (let start = 1; start <= 11; start++) {
+                    const runTiles = [];
+                    let jokersUsed = 0;
+
+                    for (let cur = start; cur <= 13; cur++) {
+                        if (colorMap.has(cur)) {
+                            runTiles.push(colorMap.get(cur));
+                        } else if (jokersUsed < jokers.length) {
+                            runTiles.push(jokers[jokersUsed++]);
+                        } else {
+                            break;
+                        }
+
+                        if (runTiles.length >= 3) {
+                            const val = validateSet(runTiles);
+                            if (val.valid && (!best || val.points > best.points)) {
+                                best = { tiles: [...runTiles], points: val.points };
+                            }
+                        }
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        // ==========================================
+        // 10. KONEC HRY A ODVETA
+        // ==========================================
+        function renderGameOver() {
+            if (!gameState) return;
+            const modal = document.getElementById('modal-gameover');
+            modal.classList.remove('hidden');
+
+            const winner = gameState.players.find(p => p.id === gameState.winnerId);
+            document.getElementById('winner-announcement').textContent = winner 
+                ? `Vítězem se stává ${winner.name}!` 
+                : "Hra skončila!";
+
+            const scoresEl = document.getElementById('gameover-scores');
+            scoresEl.innerHTML = '';
+
+            const scoredPlayers = gameState.players.map(p => {
+                const penalty = p.rack.reduce((sum, t) => sum + (t.isJoker ? 30 : t.number), 0);
+                return { ...p, penalty };
+            }).sort((a, b) => a.penalty - b.penalty);
+
+            scoredPlayers.forEach((p, idx) => {
+                const row = document.createElement('div');
+                row.className = `flex justify-between items-center px-3 py-2 rounded-lg ${idx === 0 ? 'bg-amber-500/20 text-amber-200 font-bold' : 'bg-white/5 text-slate-300'}`;
+                row.innerHTML = `
+                    <span>${idx + 1}. ${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</span>
+                    <span>${p.id === gameState.winnerId ? '0 b. (Vítěz)' : `-${p.penalty} b. (${p.rack.length} kam.)`}</span>
+                `;
+                scoresEl.appendChild(row);
+            });
+        }
+
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+            if (!gameState) return;
+            playSound('click');
+
+            if (gameState.mode === 'online') {
+                if (isP2PHost) {
+                    startOnlineP2PMatch();
+                } else if (hostConnection && hostConnection.open) {
+                    hostConnection.send({ type: 'REQUEST_REMATCH' });
+                    showToast("Odeslán požadavek hostiteli na novou hru...", "info");
+                }
+            } else {
+                // Restart lokální hry (Bot nebo Pass & Play)
+                const deck = createShuffledDeck();
+                gameState.players = gameState.players.map(p => ({
+                    ...p,
+                    hasInitialMeld: false,
+                    rack: deck.splice(0, 14)
+                }));
+                gameState.pool = deck;
+                gameState.board = [];
+                gameState.status = 'playing';
+                gameState.turnIndex = 0;
+                gameState.winnerId = null;
+                gameState.lastAction = "Nová hra začala!";
+                applyNewGameState(gameState, true);
+            }
+        });
+
+        // ==========================================
+        // 11. OSTATNÍ UI OVLÁDACÍ PRVKY A START
+        // ==========================================
+        document.getElementById('btn-rules').addEventListener('click', () => {
+            playSound('click');
+            document.getElementById('modal-rules').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-close-rules').addEventListener('click', () => {
+            playSound('click');
+            document.getElementById('modal-rules').classList.add('hidden');
+        });
+
+        document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        // Pokud hráč otevřel přímý odkaz s parametrem ?room=RUMMI-XXXX, předvyplníme ho
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const roomParam = params.get('room');
+            if (roomParam) {
+                setMenuMode('online');
+                document.getElementById('input-room-code').value = roomParam.toUpperCase();
+            }
+        });
+    </script>
+</body>
+</html>

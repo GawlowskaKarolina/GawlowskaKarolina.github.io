@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kronika | Učení a procvičování dějin</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & Playfair Display pro historický akcent -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome pro čisté ikony -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        parchment: '#FAF8F5',
+                        ink: '#1E293B',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Vlastní styly pro 3D otáčení karet a pexesa */
+        body {
+            background-color: #FAF8F5;
+            color: #1E293B;
+            overflow-x: hidden;
+        }
+
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+
+        /* Plynulé otočení Flashcard */
+        .flashcard-inner {
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Plynulé otočení Pexeso karty */
+        .memory-card-inner {
+            transition: transform 0.5s cubic-bezier(0.4, 0.0, 0.2, 1);
+        }
+
+        /* Animace nalezeného páru v pexesu */
+        @keyframes pulseMatch {
+            0% { transform: rotateY(180deg) scale(1); }
+            50% { transform: rotateY(180deg) scale(1.06); box-shadow: 0 0 20px rgba(16, 185, 129, 0.5); }
+            100% { transform: rotateY(180deg) scale(1); }
+        }
+
+        .matched-anim {
+            animation: pulseMatch 0.5s ease-in-out forwards;
+        }
+
+        /* Skrytí posuvníku u horizontálních filtrů na mobilu */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-200 selection:text-indigo-950">
+
+    <!-- Horní lišta (Header) -->
+    <header class="bg-indigo-950 text-white shadow-md sticky top-0 z-30 border-b border-indigo-900">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <!-- Logo / Název -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-indigo-950 flex items-center justify-center shadow-inner font-serif font-bold text-xl">
+                    <i class="fa-solid fa-landmark"></i>
+                </div>
+                <div>
+                    <h1 class="font-serif text-xl sm:text-2xl font-bold tracking-tight text-amber-50 leading-none">Kronika</h1>
+                    <p class="text-xs text-indigo-300 mt-0.5">Interaktivní průvodce dějinami</p>
+                </div>
+            </div>
+
+            <!-- Globální filtr kategorií -->
+            <div class="flex bg-indigo-900/80 p-1 rounded-xl border border-indigo-800/80 w-full sm:w-auto justify-center" role="group" aria-label="Filtr kategorií">
+                <button onclick="setCategory('all')" id="cat-all" class="cat-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-indigo-950 shadow-sm">
+                    Vše (25)
+                </button>
+                <button onclick="setCategory('cz')" id="cat-cz" class="cat-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-indigo-200 hover:text-white">
+                    České (14)
+                </button>
+                <button onclick="setCategory('world')" id="cat-world" class="cat-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-indigo-200 hover:text-white">
+                    Světové (11)
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigační záložky režimů -->
+        <nav class="bg-indigo-900/60 backdrop-blur-sm border-t border-indigo-800/60">
+            <div class="max-w-5xl mx-auto px-2 sm:px-4 flex overflow-x-auto no-scrollbar justify-between sm:justify-start sm:gap-2">
+                <button onclick="switchMode('flashcards')" id="tab-flashcards" class="nav-tab flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap transition-colors">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Kartičky</span>
+                </button>
+                <button onclick="switchMode('pexeso')" id="tab-pexeso" class="nav-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-indigo-200 hover:text-white whitespace-nowrap transition-colors">
+                    <i class="fa-solid fa-table-cells"></i>
+                    <span>Pexeso</span>
+                </button>
+                <button onclick="switchMode('quiz')" id="tab-quiz" class="nav-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-indigo-200 hover:text-white whitespace-nowrap transition-colors">
+                    <i class="fa-solid fa-circle-question"></i>
+                    <span>Kvíz</span>
+                </button>
+                <button onclick="switchMode('timeline')" id="tab-timeline" class="nav-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-indigo-200 hover:text-white whitespace-nowrap transition-colors">
+                    <i class="fa-solid fa-timeline"></i>
+                    <span>Časová osa</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Hlavní obsah aplikace -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+
+        <!-- ========================================================= -->
+        <!-- REŽIM 1: OTÁČECÍ KARTIČKY (FLASHCARDS)                    -->
+        <!-- ========================================================= -->
+        <section id="view-flashcards" class="mode-section space-y-6">
+            <!-- Horní ovládací panel kartiček -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 flex flex-wrap items-center justify-between gap-4">
+                <!-- Přepínač směru učení -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline">Směr:</span>
+                    <button onclick="toggleFlashcardDirection()" id="fc-dir-btn" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-sm font-medium transition-colors">
+                        <span id="fc-dir-text">Datum <i class="fa-solid fa-arrow-right text-amber-600 mx-1"></i> Událost</span>
+                        <i class="fa-solid fa-repeat text-slate-400 ml-1"></i>
+                    </button>
+                </div>
+
+                <!-- Filtr opakování a zamíchání -->
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button onclick="toggleReviewOnly()" id="fc-review-filter" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-amber-50 text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-rotate-left text-amber-600"></i>
+                        <span>Jen k zopakování (<span id="fc-review-count">0</span>)</span>
+                    </button>
+                    <button onclick="shuffleFlashcards()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-sm font-medium transition-colors" title="Zamíchat balíček">
+                        <i class="fa-solid fa-shuffle"></i>
+                        <span class="hidden sm:inline">Zamíchat</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Ukazatel postupu -->
+            <div class="space-y-1.5">
+                <div class="flex justify-between text-xs font-medium text-slate-500 px-1">
+                    <span id="fc-progress-text">Kartička 1 z 25</span>
+                    <span id="fc-mastered-text" class="text-emerald-700 font-semibold">Osvojeno: 0</span>
+                </div>
+                <div class="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
+                    <div id="fc-progress-bar" class="h-full bg-indigo-900 transition-all duration-300 rounded-full" style="width: 4%"></div>
+                </div>
+            </div>
+
+            <!-- Samotná 3D otáčecí kartička -->
+            <div id="fc-stage" class="perspective-1000 w-full max-w-2xl mx-auto h-72 sm:h-80 cursor-pointer select-none" onclick="flipFlashcard()">
+                <div id="fc-inner" class="flashcard-inner relative w-full h-full transform-style-3d">
+                    
+                    <!-- PŘEDNÍ STRANA -->
+                    <div class="backface-hidden absolute inset-0 bg-white rounded-3xl shadow-lg border border-stone-200/90 p-6 sm:p-10 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span id="fc-front-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-900">České dějiny</span>
+                            <span id="fc-status-badge" class="text-xs font-medium text-slate-400"></span>
+                        </div>
+                        
+                        <div class="my-auto text-center px-2">
+                            <p id="fc-front-label" class="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-2">Datum / Období</p>
+                            <h2 id="fc-front-content" class="font-serif text-3xl sm:text-4xl font-bold text-indigo-950 leading-snug">623–658</h2>
+                        </div>
+
+                        <div class="text-center text-xs text-slate-400 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-hand-pointer"></i>
+                            <span>Klikni nebo stiskni <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-600 font-sans">Mezerník</kbd> pro otočení</span>
+                        </div>
+                    </div>
+
+                    <!-- ZADNÍ STRANA -->
+                    <div class="backface-hidden rotate-y-180 absolute inset-0 bg-gradient-to-br from-indigo-950 to-slate-900 text-white rounded-3xl shadow-xl border border-indigo-800 p-6 sm:p-10 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span id="fc-back-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">České dějiny</span>
+                            <span id="fc-back-hint" class="text-xs text-indigo-300 font-serif italic">623–658</span>
+                        </div>
+
+                        <div class="my-auto text-center px-2">
+                            <p id="fc-back-label" class="text-xs uppercase tracking-widest text-amber-400/80 font-semibold mb-2">Historická událost</p>
+                            <h2 id="fc-back-content" class="text-xl sm:text-2xl font-semibold text-white leading-relaxed">Sámova říše</h2>
+                        </div>
+
+                        <div class="text-center text-xs text-indigo-300/80">
+                            <span>Ohodnoť svou znalost níže</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Prázdný stav (pokud jsou všechny kartičky osvojené v režimu opakování) -->
+            <div id="fc-empty-state" class="hidden max-w-2xl mx-auto bg-white rounded-3xl p-8 text-center border border-stone-200 shadow-sm space-y-4">
+                <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-2xl">
+                    <i class="fa-solid fa-trophy"></i>
+                </div>
+                <h3 class="font-serif text-2xl font-bold text-indigo-950">Skvělá práce!</h3>
+                <p class="text-slate-600 max-w-md mx-auto">V této kategorii nemáš žádné kartičky označené k zopakování. Všechno umíš!</p>
+                <button onclick="toggleReviewOnly()" class="px-5 py-2.5 bg-indigo-900 text-white rounded-xl font-medium hover:bg-indigo-800 transition-colors">
+                    Zobrazit všechny kartičky
+                </button>
+            </div>
+
+            <!-- Ovládací tlačítka pod kartičkou -->
+            <div id="fc-controls" class="max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Navigace Předchozí / Další -->
+                <div class="flex items-center gap-3 w-full sm:w-auto justify-center">
+                    <button onclick="prevFlashcard()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-slate-700 font-medium shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2" title="Předchozí (Šipka vlevo)">
+                        <i class="fa-solid fa-chevron-left"></i>
+                        <span>Předchozí</span>
+                    </button>
+                    <button onclick="nextFlashcard()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-slate-700 font-medium shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2" title="Další (Šipka vpravo)">
+                        <span>Další</span>
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+
+                <!-- Hodnocení znalosti -->
+                <div class="flex items-center gap-3 w-full sm:w-auto justify-center">
+                    <button onclick="markFlashcard(false)" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 border border-amber-300 font-semibold shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>Chci zopakovat</span>
+                    </button>
+                    <button onclick="markFlashcard(true)" class="flex-1 sm:flex-initial px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Umím</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- REŽIM 2: PEXESO (SPOJOVAČKA)                              -->
+        <!-- ========================================================= -->
+        <section id="view-pexeso" class="mode-section hidden space-y-6">
+            <!-- Horní panel pexesa -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Obtížnost:</span>
+                    <div class="flex bg-slate-100 p-1 rounded-xl">
+                        <button onclick="setPexesoSize(6)" id="pex-size-6" class="pex-size-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-950 shadow-sm transition-all">
+                            6 dvojic (4×3)
+                        </button>
+                        <button onclick="setPexesoSize(8)" id="pex-size-8" class="pex-size-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all">
+                            8 dvojic (4×4)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Statistiky pexesa -->
+                <div class="flex items-center gap-4 sm:gap-6">
+                    <div class="flex items-center gap-2 text-sm">
+                        <i class="fa-solid fa-shoe-prints text-indigo-600"></i>
+                        <span class="text-slate-500">Tahy:</span>
+                        <span id="pex-moves" class="font-bold text-indigo-950 text-base">0</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-sm">
+                        <i class="fa-regular fa-clock text-amber-600"></i>
+                        <span class="text-slate-500">Čas:</span>
+                        <span id="pex-timer" class="font-bold text-indigo-950 text-base font-mono">00:00</span>
+                    </div>
+                    <button onclick="initPexeso()" class="px-3.5 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-medium transition-colors flex items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span class="hidden sm:inline">Nová hra</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Herní mřížka pexesa -->
+            <div id="pexeso-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto">
+                <!-- Karty se generují dynamicky přes JS -->
+            </div>
+
+            <!-- Gratulace po dokončení pexesa -->
+            <div id="pexeso-win" class="hidden max-w-lg mx-auto bg-white rounded-3xl p-8 text-center border-2 border-amber-400 shadow-xl space-y-4">
+                <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-3xl">
+                    <i class="fa-solid fa-crown"></i>
+                </div>
+                <h3 class="font-serif text-2xl sm:text-3xl font-bold text-indigo-950">Výborně, všechny dvojice nalezeny!</h3>
+                <p class="text-slate-600">
+                    Zvládl(a) jsi to na <strong id="pex-win-moves" class="text-indigo-950">0</strong> tahů v čase <strong id="pex-win-time" class="text-indigo-950">00:00</strong>.
+                </p>
+                <button onclick="initPexeso()" class="px-6 py-3 bg-indigo-900 hover:bg-indigo-800 text-white rounded-xl font-semibold shadow-md transition-all">
+                    Hrát znovu s novými daty
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- REŽIM 3: KVÍZ (VÝBĚR Z MOŽNOSTÍ)                           -->
+        <!-- ========================================================= -->
+        <section id="view-quiz" class="mode-section hidden space-y-6">
+            <!-- Horní panel kvízu -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 flex flex-wrap items-center justify-between gap-4">
+                <!-- Směr otázek -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline">Typ otázky:</span>
+                    <button onclick="toggleQuizDirection()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-sm font-medium transition-colors">
+                        <span id="quiz-dir-text">Hádej událost podle data</span>
+                        <i class="fa-solid fa-repeat text-slate-400 ml-1"></i>
+                    </button>
+                </div>
+
+                <!-- Skóre a série -->
+                <div class="flex items-center gap-4 sm:gap-6">
+                    <div class="flex items-center gap-1.5 text-sm">
+                        <i class="fa-solid fa-bullseye text-emerald-600"></i>
+                        <span class="text-slate-500">Skóre:</span>
+                        <span id="quiz-score" class="font-bold text-indigo-950">0 / 0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-sm bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                        <i class="fa-solid fa-fire text-amber-500"></i>
+                        <span class="text-amber-900 font-medium">Série:</span>
+                        <span id="quiz-streak" class="font-bold text-amber-700">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Karta s otázkou a 4 možnostmi -->
+            <div class="max-w-2xl mx-auto bg-white rounded-3xl shadow-md border border-stone-200/90 p-6 sm:p-8 space-y-6">
+                <div class="flex items-center justify-between">
+                    <span id="quiz-cat-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-900">České dějiny</span>
+                    <span id="quiz-prompt-label" class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Co se stalo v tomto roce?</span>
+                </div>
+
+                <div class="py-2 text-center">
+                    <h2 id="quiz-question" class="font-serif text-2xl sm:text-4xl font-bold text-indigo-950 leading-snug">
+                        1415
+                    </h2>
+                </div>
+
+                <!-- Možnosti A, B, C, D -->
+                <div id="quiz-options" class="grid grid-cols-1 gap-3">
+                    <!-- Tlačítka odpovědí se generují dynamicky -->
+                </div>
+
+                <!-- Zpětná vazba a tlačítko Další otázka -->
+                <div id="quiz-feedback-area" class="hidden pt-2 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <p id="quiz-feedback-msg" class="text-sm font-semibold"></p>
+                    <button onclick="nextQuizQuestion()" class="w-full sm:w-auto px-6 py-2.5 bg-indigo-900 hover:bg-indigo-800 text-white rounded-xl font-semibold transition-all shadow-sm flex items-center justify-center gap-2">
+                        <span>Další otázka</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- REŽIM 4: ČASOVÁ OSA / PŘEHLED                             -->
+        <!-- ========================================================= -->
+        <section id="view-timeline" class="mode-section hidden space-y-6">
+            <!-- Ovládací panel časové osy -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+                <!-- Vyhledávání -->
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="tl-search" oninput="renderTimeline()" placeholder="Hledat rok, jméno nebo událost (např. Hus, 1492, Řím)..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 border border-stone-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 text-sm">
+                </div>
+
+                <!-- Nástroje pro samokontrolu (zakrytí dat nebo událostí) -->
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Zkoušení:</span>
+                    <button onclick="toggleTimelineMask('dates')" id="tl-mask-dates" class="px-3 py-2 rounded-xl border border-stone-200 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5">
+                        <i class="fa-regular fa-eye-slash text-indigo-600"></i>
+                        <span>Skrýt data</span>
+                    </button>
+                    <button onclick="toggleTimelineMask('events')" id="tl-mask-events" class="px-3 py-2 rounded-xl border border-stone-200 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5">
+                        <i class="fa-regular fa-eye-slash text-amber-600"></i>
+                        <span>Skrýt události</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Legenda kategorií -->
+            <div class="flex items-center justify-between px-2 text-xs text-slate-500">
+                <div class="flex items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-600 inline-block"></span> České dějiny</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Světové dějiny</span>
+                </div>
+                <span id="tl-count">Zobrazeno 25 událostí</span>
+            </div>
+
+            <!-- Kontejner časové osy -->
+            <div class="relative pl-6 sm:pl-8 before:content-[''] before:absolute before:left-2.5 sm:before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-stone-300 space-y-4" id="timeline-list">
+                <!-- Položky časové osy se generují dynamicky -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Patička -->
+    <footer class="mt-auto py-6 text-center text-xs text-slate-400 border-t border-stone-200/70">
+        <p>Kronika &bull; Vzdělávací pomůcka pro zvládnutí klíčových milníků českých a světových dějin</p>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIKA APLIKACE -->
+    <script>
+        // =========================================================================
+        // 1. DATABÁZE HISTORICKÝCH DAT (seřazeno chronologicky přes sortKey)
+        // =========================================================================
+        const HISTORICAL_DATA = [
+            // Světové dějiny (starověk)
+            { id: 15, category: 'world', sortKey: -753, date: '753 př. n. l.', event: 'Založení Říma' },
+            { id: 16, category: 'world', sortKey: -490, date: '490 př. n. l.', event: 'Bitva u Maratonu' },
+            { id: 17, category: 'world', sortKey: -44, date: '44 př. n. l.', event: 'Zabití Caesara' },
+            { id: 18, category: 'world', sortKey: 476, date: '476', event: 'Zánik Západořímské říše' },
+            
+            // Raný středověk
+            { id: 1, category: 'cz', sortKey: 623, date: '623–658', event: 'Sámova říše' },
+            { id: 19, category: 'world', sortKey: 650, date: '7. století', event: 'Arabská říše' },
+            { id: 2, category: 'cz', sortKey: 863, date: '863', event: 'Příchod Cyrila a Metoděje' },
+            { id: 3, category: 'cz', sortKey: 935, date: '28. 9. 935', event: 'Zavraždění knížete Václava' },
+            { id: 4, category: 'cz', sortKey: 995, date: '995', event: 'Vyvraždění Slavníkovců' },
+            { id: 20, category: 'world', sortKey: 1000, date: '1000', event: 'Vikingové v Americe' },
+            { id: 21, category: 'world', sortKey: 1095, date: '11.–12. století', event: 'Křížové výpravy' },
+
+            // Vrcholný a pozdní středověk
+            { id: 5, category: 'cz', sortKey: 1212, date: '1212', event: 'Zlatá bula sicilská – potvrzovala dědičně královskou hodnost pro české krále' },
+            { id: 6, category: 'cz', sortKey: 1278, date: '26. 8. 1278', event: 'Bitva na Moravském poli – padl v ní český král Přemysl Otakar II.' },
+            { id: 7, category: 'cz', sortKey: 1306, date: '1306', event: 'Zavraždění krále Václava III. v Olomouci – vymření Přemyslovců v mužské linii' },
+            { id: 22, category: 'world', sortKey: 1337, date: '14.–15. století', event: 'Stoletá válka' },
+            { id: 8, category: 'cz', sortKey: 1346, date: '1346–1378', event: 'Období Karla IV.' },
+            { id: 9, category: 'cz', sortKey: 1415, date: '6. 7. 1415', event: 'Upálení mistra Jana Husa v Kostnici' },
+            { id: 10, category: 'cz', sortKey: 1419, date: '1419', event: '1. pražská defenestrace – počátek husitské revoluce' },
+            { id: 11, category: 'cz', sortKey: 1420, date: '1420', event: 'Bitva na Vítkově, vítězství husitů' },
+            { id: 12, category: 'cz', sortKey: 1431, date: '1431', event: 'Bitva u Domažlic' },
+
+            // Novověk
+            { id: 23, category: 'world', sortKey: 1492, date: '1492', event: 'Objevení Ameriky' },
+            { id: 13, category: 'cz', sortKey: 1526, date: '1526', event: 'Nástup Ferdinanda I. Habsburského – Habsburkové' },
+            { id: 14, category: 'cz', sortKey: 1618, date: '1618', event: 'Druhá/třetí pražská defenestrace' },
+            { id: 24, category: 'world', sortKey: 1618.5, date: '1618–1648', event: 'Třicetiletá válka' },
+            { id: 25, category: 'world', sortKey: 1740, date: '1740–1780', event: 'Období Marie Terezie' }
+        ];
+
+        // =========================================================================
+        // 2. GLOBÁLNÍ STAV APLIKACE
+        // =========================================================================
+        let state = {
+            category: 'all', // 'all' | 'cz' | 'world'
+            mode: 'flashcards', // 'flashcards' | 'pexeso' | 'quiz' | 'timeline'
+
+            // Stav pro Kartičky (Flashcards)
+            fcDeck: [],
+            fcIndex: 0,
+            fcFlipped: false,
+            fcDirection: 'date-to-event', // 'date-to-event' | 'event-to-date'
+            fcReviewOnly: false,
+            masteredIds: new Set(),
+            reviewIds: new Set(),
+
+            // Stav pro Pexeso
+            pexesoPairsCount: 6,
+            pexesoCards: [],
+            pexesoFlipped: [],
+            pexesoMatchedCount: 0,
+            pexesoMoves: 0,
+            pexesoLock: false,
+            pexesoSeconds: 0,
+            pexesoTimerInterval: null,
+
+            // Stav pro Kvíz
+            quizDirection: 'date-to-event', // 'date-to-event' | 'event-to-date'
+            quizCurrentItem: null,
+            quizScore: 0,
+            quizTotal: 0,
+            quizStreak: 0,
+            quizAnswered: false,
+
+            // Stav pro Časovou osu
+            tlMaskDates: false,
+            tlMaskEvents: false
+        };
+
+        // Pomocná funkce: získání dat podle aktuálního filtru kategorie
+        function getFilteredData() {
+            if (state.category === 'all') return [...HISTORICAL_DATA];
+            return HISTORICAL_DATA.filter(item => item.category === state.category);
+        }
+
+        // Pomocná funkce: zamíchání pole (Fisher-Yates)
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // =========================================================================
+        // 3. PŘEPÍNÁNÍ KATEGORIÍ A REŽIMŮ
+        // =========================================================================
+        function setCategory(cat) {
+            state.category = cat;
+
+            // Aktualizace stylů tlačítek kategorií
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-indigo-950', 'shadow-sm');
+                btn.classList.add('text-indigo-200', 'hover:text-white');
+            });
+            const activeBtn = document.getElementById(`cat-${cat}`);
+            activeBtn.classList.remove('text-indigo-200', 'hover:text-white');
+            activeBtn.classList.add('bg-amber-500', 'text-indigo-950', 'shadow-sm');
+
+            // Obnovení aktuálně aktivního režimu
+            buildFlashcardDeck();
+            if (state.mode === 'pexeso') initPexeso();
+            if (state.mode === 'quiz') nextQuizQuestion();
+            if (state.mode === 'timeline') renderTimeline();
+        }
+
+        function switchMode(newMode) {
+            state.mode = newMode;
+
+            // Zastavení časovače pexesa, pokud odcházíme pryč
+            if (newMode !== 'pexeso' && state.pexesoTimerInterval) {
+                clearInterval(state.pexesoTimerInterval);
+            }
+
+            // Aktualizace záložek navigace
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('border-amber-400', 'text-amber-300', 'font-semibold');
+                tab.classList.add('border-transparent', 'text-indigo-200', 'font-medium');
+            });
+            const activeTab = document.getElementById(`tab-${newMode}`);
+            activeTab.classList.remove('border-transparent', 'text-indigo-200', 'font-medium');
+            activeTab.classList.add('border-amber-400', 'text-amber-300', 'font-semibold');
+
+            // Zobrazení správné sekce
+            document.querySelectorAll('.mode-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`view-${newMode}`).classList.remove('hidden');
+
+            // Inicializace obsahu při přepnutí
+            if (newMode === 'flashcards') renderFlashcard();
+            if (newMode === 'pexeso') initPexeso();
+            if (newMode === 'quiz') nextQuizQuestion();
+            if (newMode === 'timeline') renderTimeline();
+        }
+
+        // =========================================================================
+        // 4. LOGIKA PRO OTÁČECÍ KARTIČKY (FLASHCARDS)
+        // =========================================================================
+        function buildFlashcardDeck(keepOrder = false) {
+            let items = getFilteredData();
+
+            if (state.fcReviewOnly) {
+                items = items.filter(item => state.reviewIds.has(item.id));
+            }
+
+            if (!keepOrder) {
+                state.fcDeck = items;
+                state.fcIndex = 0;
+            } else {
+                state.fcDeck = items;
+                if (state.fcIndex >= state.fcDeck.length) {
+                    state.fcIndex = Math.max(0, state.fcDeck.length - 1);
+                }
+            }
+
+            state.fcFlipped = false;
+            renderFlashcard();
+        }
+
+        function renderFlashcard() {
+            const filteredAll = getFilteredData();
+            // Počet označených k zopakování v aktuální kategorii
+            const reviewInCat = filteredAll.filter(i => state.reviewIds.has(i.id)).length;
+            const masteredInCat = filteredAll.filter(i => state.masteredIds.has(i.id)).length;
+
+            document.getElementById('fc-review-count').textContent = reviewInCat;
+            document.getElementById('fc-mastered-text').textContent = `Osvojeno: ${masteredInCat} / ${filteredAll.length}`;
+
+            const stage = document.getElementById('fc-stage');
+            const controls = document.getElementById('fc-controls');
+            const emptyState = document.getElementById('fc-empty-state');
+
+            if (state.fcDeck.length === 0) {
+                stage.classList.add('hidden');
+                controls.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                document.getElementById('fc-progress-text').textContent = 'Kartička 0 z 0';
+                document.getElementById('fc-progress-bar').style.width = '0%';
+                return;
+            }
+
+            stage.classList.remove('hidden');
+            controls.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            const card = state.fcDeck[state.fcIndex];
+            const inner = document.getElementById('fc-inner');
+
+            // Reset otočení bez animace při přechodu na novou kartu
+            if (!state.fcFlipped) {
+                inner.classList.remove('rotate-y-180');
+            } else {
+                inner.classList.add('rotate-y-180');
+            }
+
+            // Aktualizace ukazatele postupu
+            document.getElementById('fc-progress-text').textContent = `Kartička ${state.fcIndex + 1} z ${state.fcDeck.length}`;
+            const pct = ((state.fcIndex + 1) / state.fcDeck.length) * 100;
+            document.getElementById('fc-progress-bar').style.width = `${pct}%`;
+
+            // Odznak kategorie
+            const catText = card.category === 'cz' ? 'České dějiny' : 'Světové dějiny';
+            const frontBadge = document.getElementById('fc-front-badge');
+            frontBadge.textContent = catText;
+            frontBadge.className = card.category === 'cz'
+                ? 'px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-900'
+                : 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900';
+
+            document.getElementById('fc-back-badge').textContent = catText;
+
+            // Stav osvojení kartičky
+            const statusBadge = document.getElementById('fc-status-badge');
+            if (state.masteredIds.has(card.id)) {
+                statusBadge.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-500 mr-1"></i> Osvojeno';
+                statusBadge.className = 'text-xs font-semibold text-emerald-600';
+            } else if (state.reviewIds.has(card.id)) {
+                statusBadge.innerHTML = '<i class="fa-solid fa-rotate-right text-amber-500 mr-1"></i> K zopakování';
+                statusBadge.className = 'text-xs font-semibold text-amber-600';
+            } else {
+                statusBadge.textContent = 'Nová kartička';
+                statusBadge.className = 'text-xs font-medium text-slate-400';
+            }
+
+            // Obsah podle směru učení
+            const frontContent = document.getElementById('fc-front-content');
+            const backContent = document.getElementById('fc-back-content');
+
+            if (state.fcDirection === 'date-to-event') {
+                document.getElementById('fc-front-label').textContent = 'Datum / Období';
+                frontContent.textContent = card.date;
+                frontContent.className = 'font-serif text-3xl sm:text-5xl font-bold text-indigo-950 leading-snug';
+
+                document.getElementById('fc-back-label').textContent = 'Historická událost';
+                backContent.textContent = card.event;
+                backContent.className = 'text-xl sm:text-2xl font-semibold text-white leading-relaxed';
+                document.getElementById('fc-back-hint').textContent = card.date;
+            } else {
+                document.getElementById('fc-front-label').textContent = 'Historická událost';
+                frontContent.textContent = card.event;
+                frontContent.className = 'text-xl sm:text-2xl font-bold text-indigo-950 leading-relaxed';
+
+                document.getElementById('fc-back-label').textContent = 'Datum / Období';
+                backContent.textContent = card.date;
+                backContent.className = 'font-serif text-3xl sm:text-5xl font-bold text-amber-300 leading-snug';
+                document.getElementById('fc-back-hint').textContent = card.event.length > 35 ? card.event.substring(0, 35) + '...' : card.event;
+            }
+        }
+
+        function flipFlashcard() {
+            if (state.fcDeck.length === 0) return;
+            state.fcFlipped = !state.fcFlipped;
+            const inner = document.getElementById('fc-inner');
+            inner.classList.toggle('rotate-y-180', state.fcFlipped);
+        }
+
+        function nextFlashcard() {
+            if (state.fcDeck.length === 0) return;
+            state.fcFlipped = false;
+            state.fcIndex = (state.fcIndex + 1) % state.fcDeck.length;
+            renderFlashcard();
+        }
+
+        function prevFlashcard() {
+            if (state.fcDeck.length === 0) return;
+            state.fcFlipped = false;
+            state.fcIndex = (state.fcIndex - 1 + state.fcDeck.length) % state.fcDeck.length;
+            renderFlashcard();
+        }
+
+        function shuffleFlashcards() {
+            if (state.fcDeck.length <= 1) return;
+            state.fcDeck = shuffleArray(state.fcDeck);
+            state.fcIndex = 0;
+            state.fcFlipped = false;
+            renderFlashcard();
+        }
+
+        function toggleFlashcardDirection() {
+            state.fcDirection = state.fcDirection === 'date-to-event' ? 'event-to-date' : 'date-to-event';
+            state.fcFlipped = false;
+            const dirText = document.getElementById('fc-dir-text');
+            if (state.fcDirection === 'date-to-event') {
+                dirText.innerHTML = 'Datum <i class="fa-solid fa-arrow-right text-amber-600 mx-1"></i> Událost';
+            } else {
+                dirText.innerHTML = 'Událost <i class="fa-solid fa-arrow-right text-amber-600 mx-1"></i> Datum';
+            }
+            renderFlashcard();
+        }
+
+        function toggleReviewOnly() {
+            state.fcReviewOnly = !state.fcReviewOnly;
+            const btn = document.getElementById('fc-review-filter');
+            if (state.fcReviewOnly) {
+                btn.classList.add('bg-amber-100', 'border-amber-400', 'text-amber-950');
+            } else {
+                btn.classList.remove('bg-amber-100', 'border-amber-400', 'text-amber-950');
+            }
+            buildFlashcardDeck();
+        }
+
+        function markFlashcard(isMastered) {
+            if (state.fcDeck.length === 0) return;
+            const card = state.fcDeck[state.fcIndex];
+
+            if (isMastered) {
+                state.masteredIds.add(card.id);
+                state.reviewIds.delete(card.id);
+            } else {
+                state.reviewIds.add(card.id);
+                state.masteredIds.delete(card.id);
+            }
+
+            // Pokud jsme v režimu "Jen k zopakování" a uživatel klikl "Umím", vyřadíme kartu z balíčku
+            if (state.fcReviewOnly && isMastered) {
+                buildFlashcardDeck(true);
+            } else {
+                nextFlashcard();
+            }
+        }
+
+        // Klávesové zkratky pro kartičky
+        document.addEventListener('keydown', (e) => {
+            if (state.mode !== 'flashcards') return;
+            // Ignorovat, pokud uživatel píše do inputu
+            if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                flipFlashcard();
+            } else if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                nextFlashcard();
+            } else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                prevFlashcard();
+            }
+        });
+
+        // =========================================================================
+        // 5. LOGIKA PRO PEXESO (SPOJOVAČKA)
+        // =========================================================================
+        function setPexesoSize(pairsCount) {
+            state.pexesoPairsCount = pairsCount;
+            document.querySelectorAll('.pex-size-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-indigo-950', 'shadow-sm', 'font-semibold');
+                btn.classList.add('text-slate-600', 'font-medium');
+            });
+            const activeBtn = document.getElementById(`pex-size-${pairsCount}`);
+            activeBtn.classList.remove('text-slate-600', 'font-medium');
+            activeBtn.classList.add('bg-white', 'text-indigo-950', 'shadow-sm', 'font-semibold');
+
+            initPexeso();
+        }
+
+        function initPexeso() {
+            clearInterval(state.pexesoTimerInterval);
+            state.pexesoSeconds = 0;
+            state.pexesoMoves = 0;
+            state.pexesoMatchedCount = 0;
+            state.pexesoFlipped = [];
+            state.pexesoLock = false;
+
+            document.getElementById('pex-moves').textContent = '0';
+            document.getElementById('pex-timer').textContent = '00:00';
+            document.getElementById('pexeso-win').classList.add('hidden');
+            const grid = document.getElementById('pexeso-grid');
+            grid.classList.remove('hidden');
+
+            // Výběr náhodných položek podle filtru
+            const available = shuffleArray(getFilteredData());
+            const selected = available.slice(0, Math.min(state.pexesoPairsCount, available.length));
+
+            // Vytvoření dvojic (karta Datum + karta Událost)
+            let cards = [];
+            selected.forEach(item => {
+                cards.push({
+                    pairId: item.id,
+                    type: 'date',
+                    text: item.date,
+                    category: item.category
+                });
+                cards.push({
+                    pairId: item.id,
+                    type: 'event',
+                    text: item.event,
+                    category: item.category
+                });
+            });
+
+            state.pexesoCards = shuffleArray(cards);
+
+            // Vykreslení mřížky
+            grid.innerHTML = '';
+            state.pexesoCards.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'perspective-1000 h-28 sm:h-36 cursor-pointer select-none';
+                cardEl.dataset.index = index;
+                cardEl.onclick = () => handlePexesoClick(index, cardEl);
+
+                const isDate = card.type === 'date';
+                const badgeColor = card.category === 'cz' ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800';
+
+                cardEl.innerHTML = `
+                    <div class="memory-card-inner relative w-full h-full transform-style-3d">
+                        <!-- Rub karty -->
+                        <div class="backface-hidden absolute inset-0 rounded-2xl bg-gradient-to-br from-indigo-900 to-indigo-950 border-2 border-indigo-800 shadow-sm flex flex-col items-center justify-center text-amber-400/80 hover:border-amber-400/60 transition-colors">
+                            <i class="fa-solid fa-landmark text-2xl sm:text-3xl mb-1"></i>
+                            <span class="text-[10px] uppercase tracking-widest text-indigo-300/70 font-semibold">Kronika</span>
+                        </div>
+                        <!-- Líc karty -->
+                        <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-2xl bg-white border-2 border-stone-200 shadow-md p-2.5 sm:p-3.5 flex flex-col justify-between overflow-hidden">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${badgeColor}">
+                                    ${isDate ? 'Datum' : 'Událost'}
+                                </span>
+                            </div>
+                            <div class="my-auto text-center overflow-y-auto no-scrollbar">
+                                <p class="${isDate ? 'font-serif text-lg sm:text-xl font-bold text-indigo-950' : 'text-xs sm:text-sm font-medium text-slate-800 leading-snug'}">
+                                    ${card.text}
+                                </p>
+                            </div>
+                            <div class="h-1"></div>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(cardEl);
+            });
+
+            // Spuštění časovače
+            state.pexesoTimerInterval = setInterval(() => {
+                state.pexesoSeconds++;
+                const mins = String(Math.floor(state.pexesoSeconds / 60)).padStart(2, '0');
+                const secs = String(state.pexesoSeconds % 60).padStart(2, '0');
+                document.getElementById('pex-timer').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function handlePexesoClick(index, cardEl) {
+            if (state.pexesoLock) return;
+            const inner = cardEl.querySelector('.memory-card-inner');
+
+            // Ignorovat již otočenou nebo spárovanou kartu
+            if (inner.classList.contains('rotate-y-180')) return;
+
+            inner.classList.add('rotate-y-180');
+            state.pexesoFlipped.push({ index, cardEl, inner, data: state.pexesoCards[index] });
+
+            if (state.pexesoFlipped.length === 2) {
+                state.pexesoLock = true;
+                state.pexesoMoves++;
+                document.getElementById('pex-moves').textContent = state.pexesoMoves;
+
+                const [first, second] = state.pexesoFlipped;
+
+                if (first.data.pairId === second.data.pairId) {
+                    // Shoda!
+                    state.pexesoMatchedCount++;
+                    setTimeout(() => {
+                        first.inner.classList.add('matched-anim');
+                        second.inner.classList.add('matched-anim');
+                        first.inner.children[1].classList.replace('border-stone-200', 'border-emerald-500');
+                        second.inner.children[1].classList.replace('border-stone-200', 'border-emerald-500');
+                        first.inner.children[1].classList.add('bg-emerald-50/40');
+                        second.inner.children[1].classList.add('bg-emerald-50/40');
+
+                        state.pexesoFlipped = [];
+                        state.pexesoLock = false;
+
+                        // Kontrola konce hry
+                        const totalPairs = state.pexesoCards.length / 2;
+                        if (state.pexesoMatchedCount === totalPairs) {
+                            clearInterval(state.pexesoTimerInterval);
+                            setTimeout(() => {
+                                document.getElementById('pexeso-grid').classList.add('hidden');
+                                document.getElementById('pex-win-moves').textContent = state.pexesoMoves;
+                                document.getElementById('pex-win-time').textContent = document.getElementById('pex-timer').textContent;
+                                document.getElementById('pexeso-win').classList.remove('hidden');
+                            }, 600);
+                        }
+                    }, 300);
+                } else {
+                    // Neshoda – otočit zpět
+                    setTimeout(() => {
+                        first.inner.classList.remove('rotate-y-180');
+                        second.inner.classList.remove('rotate-y-180');
+                        state.pexesoFlipped = [];
+                        state.pexesoLock = false;
+                    }, 1100);
+                }
+            }
+        }
+
+        // =========================================================================
+        // 6. LOGIKA PRO KVÍZ (VÝBĚR Z MOŽNOSTÍ)
+        // =========================================================================
+        function toggleQuizDirection() {
+            state.quizDirection = state.quizDirection === 'date-to-event' ? 'event-to-date' : 'date-to-event';
+            document.getElementById('quiz-dir-text').textContent =
+                state.quizDirection === 'date-to-event' ? 'Hádej událost podle data' : 'Hádej datum podle události';
+            nextQuizQuestion();
+        }
+
+        function nextQuizQuestion() {
+            const pool = getFilteredData();
+            state.quizAnswered = false;
+            document.getElementById('quiz-feedback-area').classList.add('hidden');
+
+            // Výběr správné odpovědi (jiné než minulá, pokud je dost položek)
+            let candidates = pool.filter(i => !state.quizCurrentItem || i.id !== state.quizCurrentItem.id);
+            if (candidates.length === 0) candidates = pool;
+            const correctItem = candidates[Math.floor(Math.random() * candidates.length)];
+            state.quizCurrentItem = correctItem;
+
+            // Výběr 3 nesprávných možností
+            const distractors = shuffleArray(pool.filter(i => i.id !== correctItem.id)).slice(0, 3);
+            const options = shuffleArray([correctItem, ...distractors]);
+
+            // Nastavení UI otázky
+            const catBadge = document.getElementById('quiz-cat-badge');
+            catBadge.textContent = correctItem.category === 'cz' ? 'České dějiny' : 'Světové dějiny';
+            catBadge.className = correctItem.category === 'cz'
+                ? 'px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-900'
+                : 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900';
+
+            const questionEl = document.getElementById('quiz-question');
+            if (state.quizDirection === 'date-to-event') {
+                document.getElementById('quiz-prompt-label').textContent = 'Která událost patří k tomuto datu?';
+                questionEl.textContent = correctItem.date;
+                questionEl.className = 'font-serif text-3xl sm:text-5xl font-bold text-indigo-950 leading-snug';
+            } else {
+                document.getElementById('quiz-prompt-label').textContent = 'Kdy došlo k této události?';
+                questionEl.textContent = correctItem.event;
+                questionEl.className = 'text-xl sm:text-2xl font-bold text-indigo-950 leading-relaxed';
+            }
+
+            // Vykreslení 4 tlačítek možností
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+            const letters = ['A', 'B', 'C', 'D'];
+
+            options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-opt-btn w-full text-left p-4 rounded-2xl border-2 border-stone-200 hover:border-indigo-400 hover:bg-indigo-50/40 transition-all flex items-center gap-3.5 group';
+                btn.dataset.id = opt.id;
+                btn.onclick = () => checkQuizAnswer(opt.id, btn);
+
+                const labelText = state.quizDirection === 'date-to-event' ? opt.event : opt.date;
+                const textStyle = state.quizDirection === 'date-to-event'
+                    ? 'text-sm sm:text-base font-medium text-slate-800'
+                    : 'font-serif text-lg sm:text-xl font-bold text-indigo-950';
+
+                btn.innerHTML = `
+                    <span class="w-8 h-8 rounded-xl bg-slate-100 group-hover:bg-indigo-100 text-slate-600 group-hover:text-indigo-900 font-bold text-sm flex items-center justify-center shrink-0 transition-colors">
+                        ${letters[idx]}
+                    </span>
+                    <span class="${textStyle}">${labelText}</span>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkQuizAnswer(selectedId, clickedBtn) {
+            if (state.quizAnswered) return;
+            state.quizAnswered = true;
+            state.quizTotal++;
+
+            const isCorrect = selectedId === state.quizCurrentItem.id;
+            const feedbackArea = document.getElementById('quiz-feedback-area');
+            const feedbackMsg = document.getElementById('quiz-feedback-msg');
+
+            // Zvýraznění správné a případně chybné odpovědi
+            document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.classList.remove('hover:border-indigo-400', 'hover:bg-indigo-50/40');
+                const btnId = Number(btn.dataset.id);
+
+                if (btnId === state.quizCurrentItem.id) {
+                    btn.classList.remove('border-stone-200');
+                    btn.classList.add('border-emerald-500', 'bg-emerald-50');
+                    btn.querySelector('span:first-child').classList.add('bg-emerald-500', 'text-white');
+                } else if (btn === clickedBtn && !isCorrect) {
+                    btn.classList.remove('border-stone-200');
+                    btn.classList.add('border-rose-500', 'bg-rose-50');
+                    btn.querySelector('span:first-child').classList.add('bg-rose-500', 'text-white');
+                } else {
+                    btn.classList.add('opacity-60');
+                }
+            });
+
+            if (isCorrect) {
+                state.quizScore++;
+                state.quizStreak++;
+                feedbackMsg.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i> Správně! Skvělá paměť.';
+                feedbackMsg.className = 'text-sm font-semibold text-emerald-700';
+            } else {
+                state.quizStreak = 0;
+                feedbackMsg.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-600 mr-1.5"></i> Tentokrát vedle. Správná odpověď je označena zeleně.';
+                feedbackMsg.className = 'text-sm font-semibold text-rose-700';
+            }
+
+            document.getElementById('quiz-score').textContent = `${state.quizScore} / ${state.quizTotal}`;
+            document.getElementById('quiz-streak').textContent = state.quizStreak;
+            feedbackArea.classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 7. LOGIKA PRO ČASOVOU OSU / PŘEHLED
+        // =========================================================================
+        function toggleTimelineMask(type) {
+            if (type === 'dates') {
+                state.tlMaskDates = !state.tlMaskDates;
+                const btn = document.getElementById('tl-mask-dates');
+                btn.classList.toggle('bg-indigo-100', state.tlMaskDates);
+                btn.classList.toggle('border-indigo-300', state.tlMaskDates);
+            } else {
+                state.tlMaskEvents = !state.tlMaskEvents;
+                const btn = document.getElementById('tl-mask-events');
+                btn.classList.toggle('bg-amber-100', state.tlMaskEvents);
+                btn.classList.toggle('border-amber-300', state.tlMaskEvents);
+            }
+            renderTimeline();
+        }
+
+        function renderTimeline() {
+            const query = document.getElementById('tl-search').value.toLowerCase().trim();
+            let items = getFilteredData().sort((a, b) => a.sortKey - b.sortKey);
+
+            if (query) {
+                items = items.filter(item =>
+                    item.date.toLowerCase().includes(query) ||
+                    item.event.toLowerCase().includes(query)
+                );
+            }
+
+            document.getElementById('tl-count').textContent = `Zobrazeno ${items.length} událostí`;
+            const container = document.getElementById('timeline-list');
+            container.innerHTML = '';
+
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-stone-200 text-slate-500">
+                        <i class="fa-solid fa-search text-2xl mb-2 text-slate-300"></i>
+                        <p>Pro hledaný výraz „${query}“ nebyla nalezena žádná událost.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            items.forEach(item => {
+                const isCz = item.category === 'cz';
+                const dotColor = isCz ? 'bg-indigo-600 ring-indigo-100' : 'bg-amber-500 ring-amber-100';
+                const badgeStyle = isCz ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-amber-50 text-amber-800 border-amber-200';
+
+                const row = document.createElement('div');
+                row.className = 'relative bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-stone-200/80 hover:border-stone-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-6';
+
+                // Třídy pro zakrytí (samokontrola po najetí nebo kliknutí)
+                const dateMaskClass = state.tlMaskDates
+                    ? 'blur-sm hover:blur-none cursor-pointer select-none transition-all bg-slate-100 rounded px-2'
+                    : '';
+                const eventMaskClass = state.tlMaskEvents
+                    ? 'blur-sm hover:blur-none cursor-pointer select-none transition-all bg-slate-100 rounded px-2'
+                    : '';
+
+                row.innerHTML = `
+                    <!-- Bod na časové ose -->
+                    <span class="absolute -left-[25px] sm:-left-[33px] top-6 sm:top-1/2 sm:-translate-y-1/2 w-3.5 h-3.5 rounded-full ${dotColor} ring-4"></span>
+                    
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5 flex-1">
+                        <div class="sm:w-40 shrink-0">
+                            <span onclick="this.classList.toggle('blur-sm')" class="font-serif font-bold text-lg sm:text-xl text-indigo-950 inline-block ${dateMaskClass}" title="${state.tlMaskDates ? 'Klikni pro odhalení' : ''}">
+                                ${item.date}
+                            </span>
+                        </div>
+                        <div class="flex-1">
+                            <p onclick="this.classList.toggle('blur-sm')" class="text-slate-800 font-medium text-sm sm:text-base leading-snug ${eventMaskClass}" title="${state.tlMaskEvents ? 'Klikni pro odhalení' : ''}">
+                                ${item.event}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="self-start sm:self-center shrink-0">
+                        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full border ${badgeStyle}">
+                            ${isCz ? 'České' : 'Světové'}
+                        </span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // =========================================================================
+        // 8. SPUŠTĚNÍ APLIKACE PO NAČTENÍ STRÁNKY
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            buildFlashcardDeck();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="cs" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Věty vedlejší – Kompletní průvodce a trenažér do češtiny</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS pro čistý a responzivní design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Vlastní styly pro 3D otáčení kartiček a jemné animace */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+        /* Skrytí posuvníku u horizontální navigace na mobilu */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Animace pro feedback */
+        @keyframes popIn {
+            0% { transform: scale(0.95); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- Horní hlavička a navigace -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo / Název -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+                        VV
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">Věty vedlejší</h1>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Skladba souvětí & spojovací výrazy</p>
+                    </div>
+                </div>
+
+                <!-- Pravá část: Statistika a přepínač Dark/Light -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div id="global-stats-badge" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+                        <span>🔥 Série:</span>
+                        <span id="header-streak">0</span>
+                    </div>
+                    <button id="theme-toggle" aria-label="Přepnout tmavý režim" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+                        <!-- Ikona slunce / měsíce se mění přes JS -->
+                        <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                        <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hlavní záložky (Navigace) -->
+            <nav class="flex gap-1.5 pb-3 overflow-x-auto no-scrollbar" aria-label="Hlavní režimy">
+                <button onclick="switchTab('theory')" id="tab-theory" class="nav-tab flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-indigo-600 text-white shadow-sm">
+                    <span>📖</span> Tahák & Přehled
+                </button>
+                <button onclick="switchTab('flashcards')" id="tab-flashcards" class="nav-tab flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <span>🗂️</span> Kartičky
+                </button>
+                <button onclick="switchTab('quiz')" id="tab-quiz" class="nav-tab flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <span>🎯</span> Test / Kvíz
+                </button>
+                <button onclick="switchTab('blitz')" id="tab-blitz" class="nav-tab flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <span>⚡</span> Spojky & Chytáky
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hlavní obsah aplikace -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- ===================================================================== -->
+        <!-- 1. SEKCE: TAHÁK & PŘEHLED (TEORIE)                                    -->
+        <!-- ===================================================================== -->
+        <section id="view-theory" class="space-y-6 animate-pop">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold">Přehled všech 13 druhů vedlejších vět</h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                            Vždy se ptej <strong>větou hlavní</strong> na <strong>větu vedlejší</strong>. Červeně zvýrazněná část v příkladech je vedlejší věta.
+                        </p>
+                    </div>
+                    <!-- Vyhledávání a filtr -->
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <input type="text" id="theory-search" placeholder="Hledat druh, otázku, spojku (např. aby)..." 
+                            class="w-full sm:w-64 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <select id="theory-group-filter" class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">Všechny skupiny (13)</option>
+                            <option value="zakladni">Základní větné členy (5)</option>
+                            <option value="prislovecne">Příslovečné věty (8)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Rychlá pomůcka na chytáky -->
+                <div class="mt-5 p-4 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 text-sm">
+                    <div class="font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
+                        <span>💡</span> Zlaté pravidlo pro chytáky (stejná spojka = různé věty):
+                    </div>
+                    <p class="text-indigo-800/90 dark:text-indigo-300/90 mt-1 leading-relaxed">
+                        <strong>Rozvíjí podstatné jméno?</strong> Je to téměř vždy <strong>VV přívlastková</strong> (<em>Zpráva, <u>že přijede</u>, nás potěšila</em> – jaká zpráva?).<br>
+                        <strong>Rozvíjí sloveso?</strong> Ptej se pádovou otázkou (<strong>VV předmětná</strong>: <em>Řekl, <u>že přijede</u></em> – co řekl?) nebo příslovečnou otázkou (<strong>VV příslovečná</strong>).
+                    </p>
+                </div>
+            </div>
+
+            <!-- Kontejner pro karty teorie -->
+            <div id="theory-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Generováno dynamicky přes JS -->
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 2. SEKCE: KARTIČKY (FLASHCARDS)                                       -->
+        <!-- ===================================================================== -->
+        <section id="view-flashcards" class="hidden space-y-6 animate-pop">
+            <!-- Ovládací lišta balíčku -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                        Karta <span id="fc-current-idx" class="text-indigo-600 dark:text-indigo-400 font-bold">1</span> / <span id="fc-total-count">0</span>
+                    </span>
+                    <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold">
+                        Umím: <span id="fc-known-count">0</span>
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <select id="fc-mode-select" onchange="initFlashcards()" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-medium">
+                        <option value="all">Všechny kartičky (souvětí + teorie)</option>
+                        <option value="sentences">Pouze určení věty ze souvětí</option>
+                        <option value="theory">Pouze otázky a spojky</option>
+                        <option value="unknown">Pouze ty, které ještě neumím</option>
+                    </select>
+                    <button onclick="shuffleFlashcards()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold transition" title="Zamíchat balíček">
+                        🔀 Zamíchat
+                    </button>
+                    <button onclick="resetFlashcardsProgress()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold transition" title="Obnovit naučené">
+                        ↺ Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3D Otáčecí kartička -->
+            <div class="max-w-2xl mx-auto">
+                <div id="flashcard-container" onclick="flipFlashcard()" class="perspective-1000 cursor-pointer select-none h-80 sm:h-96 w-full">
+                    <div id="flashcard-inner" class="relative w-full h-full transform-style-3d">
+                        
+                        <!-- PŘEDNÍ STRANA KARTY -->
+                        <div class="absolute inset-0 backface-hidden bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-200 dark:border-slate-800 shadow-md p-6 sm:p-10 flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span id="fc-front-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                                    Urči druh vedlejší věty
+                                </span>
+                                <span class="text-xs text-slate-400">Klikni pro otočení ↻</span>
+                            </div>
+
+                            <div class="my-auto text-center space-y-3">
+                                <p id="fc-front-text" class="text-xl sm:text-2xl font-bold leading-snug text-slate-800 dark:text-slate-100">
+                                    Načítám kartičku...
+                                </p>
+                                <p id="fc-front-hint" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                                    Zamysli se nad otázkou, kterou se ptá věta hlavní.
+                                </p>
+                            </div>
+
+                            <div class="text-center text-xs font-medium text-slate-400">
+                                Podtržená / barevná část = vedlejší věta
+                            </div>
+                        </div>
+
+                        <!-- ZADNÍ STRANA KARTY -->
+                        <div class="absolute inset-0 backface-hidden rotate-y-180 bg-indigo-600 dark:bg-indigo-900 text-white rounded-3xl border-2 border-indigo-500 dark:border-indigo-700 shadow-lg p-6 sm:p-10 flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/20 text-white">
+                                    Správná odpověď
+                                </span>
+                                <span class="text-xs text-indigo-200">Klikni pro otočení zpět ↺</span>
+                            </div>
+
+                            <div class="my-auto text-center space-y-4">
+                                <h3 id="fc-back-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                                    VV předmětná
+                                </h3>
+                                <div class="inline-block px-4 py-2 rounded-xl bg-white/15 backdrop-blur-sm text-sm sm:text-base font-semibold">
+                                    ❓ Otázka: <span id="fc-back-question">Koho, co?</span>
+                                </div>
+                                <p id="fc-back-explanation" class="text-sm sm:text-base text-indigo-100 max-w-lg mx-auto leading-relaxed">
+                                    Vysvětlení...
+                                </p>
+                            </div>
+
+                            <div class="text-center text-xs text-indigo-200">
+                                Ohodnoť se níže tlačítky
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Ovládací tlačítka pod kartičkou (Thumb-friendly na mobil) -->
+                <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <button onclick="prevFlashcard()" class="py-3.5 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-sm transition shadow-sm">
+                        ← Předchozí
+                    </button>
+                    <button onclick="markFlashcard(false)" class="py-3.5 px-4 rounded-2xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/80 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-200 font-bold text-sm transition shadow-sm">
+                        🔄 Procvičit znovu
+                    </button>
+                    <button onclick="markFlashcard(true)" class="py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm">
+                        ✓ Už umím
+                    </button>
+                    <button onclick="nextFlashcard()" class="py-3.5 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-sm transition shadow-sm">
+                        Další →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 3. SEKCE: TEST / KVÍZ (PROCVIČOVÁNÍ VĚT)                              -->
+        <!-- ===================================================================== -->
+        <section id="view-quiz" class="hidden space-y-6 animate-pop">
+            <!-- Nastavení kvízu (zobrazí se před startem nebo jako horní lišta) -->
+            <div id="quiz-setup-panel" class="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm max-w-2xl mx-auto text-center space-y-6">
+                <div class="w-14 h-14 rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-2xl mx-auto">
+                    🎯
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold">Test: Určování druhů vedlejších vět</h2>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 mt-2">
+                        Databáze obsahuje <strong>42 pečlivě vybraných souvětí</strong> včetně záludných chytáků (rozlišení přívlastkové, předmětné a příslovečných vět).
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Počet otázek v testu</label>
+                        <select id="quiz-length" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-sm">
+                            <option value="10">Rychlý test (10 otázek)</option>
+                            <option value="20" selected>Střední test (20 otázek)</option>
+                            <option value="42">Kompletní maraton (42 otázek)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Zaměření procvičování</label>
+                        <select id="quiz-category" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-sm">
+                            <option value="all">Všechny druhy vět (mix)</option>
+                            <option value="tricky">Pouze chytáky (že, aby, když, jak...)</option>
+                            <option value="zakladni">Podmětná, přísudková, předmětná, přívlastková, doplňková</option>
+                            <option value="prislovecne">Pouze příslovečné věty (8 druhů)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button onclick="startQuiz()" class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base shadow-md transition">
+                    Spustit test 🚀
+                </button>
+            </div>
+
+            <!-- Aktivní obrazovka kvízu -->
+            <div id="quiz-active-panel" class="hidden max-w-2xl mx-auto space-y-5">
+                <!-- Progress bar a skóre -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between text-sm font-semibold">
+                        <span>Otázka <span id="quiz-q-num" class="text-indigo-600 dark:text-indigo-400">1</span> z <span id="quiz-q-total">20</span></span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-emerald-600 dark:text-emerald-400">✓ <span id="quiz-score">0</span></span>
+                            <span class="text-amber-600 dark:text-amber-400">🔥 <span id="quiz-streak">0</span></span>
+                        </div>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div id="quiz-progress-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 5%"></div>
+                    </div>
+                </div>
+
+                <!-- Karta s otázkou -->
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+                    <div>
+                        <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mb-3">
+                            Urči druh zvýrazněné vedlejší věty:
+                        </span>
+                        <p id="quiz-sentence" class="text-xl sm:text-2xl font-bold leading-relaxed text-slate-900 dark:text-white">
+                            <!-- Souvětí -->
+                        </p>
+                    </div>
+
+                    <!-- 4 možnosti odpovědi -->
+                    <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Tlačítka možností -->
+                    </div>
+
+                    <!-- Zpětná vazba po odpovědi -->
+                    <div id="quiz-feedback" class="hidden rounded-2xl p-4 sm:p-5 border text-sm space-y-2 animate-pop">
+                        <div id="quiz-feedback-title" class="font-bold text-base"></div>
+                        <p id="quiz-feedback-desc" class="leading-relaxed"></p>
+                    </div>
+
+                    <!-- Tlačítko Další otázka -->
+                    <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="hidden w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base shadow-md transition">
+                        Další otázka →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Výsledková obrazovka kvízu -->
+            <div id="quiz-result-panel" class="hidden max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-6 animate-pop">
+                <div id="quiz-result-emoji" class="text-5xl">🏆</div>
+                <div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold">Test dokončen!</h2>
+                    <p id="quiz-result-subtitle" class="text-slate-600 dark:text-slate-400 mt-1">Skvělá práce!</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 max-w-md mx-auto">
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800">
+                        <div id="res-score" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">18/20</div>
+                        <div class="text-xs text-slate-500 mt-1">Správně</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800">
+                        <div id="res-percent" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">90 %</div>
+                        <div class="text-xs text-slate-500 mt-1">Úspěšnost</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800">
+                        <div id="res-best-streak" class="text-2xl font-extrabold text-amber-600 dark:text-amber-400">7</div>
+                        <div class="text-xs text-slate-500 mt-1">Nejdelší série</div>
+                    </div>
+                </div>
+
+                <!-- Přehled chyb k zopakování -->
+                <div id="quiz-mistakes-container" class="hidden text-left space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <h3 class="font-bold text-base text-rose-600 dark:text-rose-400">Chyby k zopakování:</h3>
+                    <div id="quiz-mistakes-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button onclick="resetQuizToSetup()" class="flex-1 py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-bold text-sm transition">
+                        Změnit nastavení
+                    </button>
+                    <button onclick="startQuiz()" class="flex-1 py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition">
+                        Spustit znovu 🔄
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 4. SEKCE: SPOJKY & RYCHLÁ PALBA (MINIHRA)                             -->
+        <!-- ===================================================================== -->
+        <section id="view-blitz" class="hidden space-y-6 animate-pop">
+            <div class="max-w-2xl mx-auto space-y-5">
+                <!-- Úvodní / Ovládací karta minihry -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-xl font-bold flex items-center gap-2">
+                                <span>⚡</span> Spojky & Chytáky – Rychlý trénink
+                            </h2>
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+                                Procvič si, jaká spojka patří do souvětí, nebo rozliš záludné dvojice (např. <em>aby, když, že, jako</em>).
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="blitz-timer-toggle" onclick="toggleBlitzTimer()" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 transition">
+                                ⏱️ Režim: Bez stresu
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Lišta skóre a časovače -->
+                    <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm font-bold">
+                        <div class="flex items-center gap-4">
+                            <span class="text-indigo-600 dark:text-indigo-400">Body: <span id="blitz-score">0</span></span>
+                            <span class="text-amber-600 dark:text-amber-400">Série: <span id="blitz-streak">0</span>🔥</span>
+                        </div>
+                        <div id="blitz-timer-display" class="hidden px-3 py-1 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-mono">
+                            45s
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Herní plocha minihry -->
+                <div id="blitz-game-card" class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+                    <div class="flex items-center justify-between">
+                        <span id="blitz-task-type" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+                            Doplň správnou spojku
+                        </span>
+                        <span id="blitz-target-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            Cíl: VV účelová
+                        </span>
+                    </div>
+
+                    <p id="blitz-prompt" class="text-xl sm:text-2xl font-bold leading-relaxed text-center py-2">
+                        <!-- Zadání -->
+                    </p>
+
+                    <div id="blitz-options" class="grid grid-cols-2 gap-3">
+                        <!-- 4 možnosti -->
+                    </div>
+
+                    <div id="blitz-feedback" class="hidden p-4 rounded-2xl text-sm font-medium text-center animate-pop">
+                        <!-- Okamžitý feedback -->
+                    </div>
+                </div>
+
+                <!-- Konec časovky (pokud je zapnutý časovač) -->
+                <div id="blitz-gameover-card" class="hidden bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-5 animate-pop">
+                    <div class="text-5xl">⏱️</div>
+                    <h3 class="text-2xl font-extrabold">Čas vypršel!</h3>
+                    <p class="text-slate-600 dark:text-slate-400">
+                        V rychlé palbě jsi získal(a) <strong id="blitz-final-score" class="text-indigo-600 dark:text-indigo-400 text-xl">0</strong> bodů!
+                    </p>
+                    <button onclick="restartBlitzTimed()" class="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition">
+                        Hrát znovu na čas ⚡
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Patička -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+        Interaktivní pomůcka pro český jazyk • Určování vedlejších vět a spojovacích výrazů
+    </footer>
+
+    <!-- ========================================================================= -->
+    <!-- JAVASCRIPT: DATA A LOGIKA APLIKACE                                        -->
+    <!-- ========================================================================= -->
+    <script>
+        // -------------------------------------------------------------------------
+        // 1. KOMPLETNÍ DATABÁZE TEORIE (13 DRUHŮ VEDLEJŠÍCH VĚT)
+        // -------------------------------------------------------------------------
+        const THEORY_DATA = [
+            {
+                id: "podmetna",
+                name: "VV podmětná",
+                group: "zakladni",
+                badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+                questions: "Kdo? Co? (1. pád)",
+                conjunctions: "kdo, co, že, aby, jak, jestli, zda, když",
+                exampleMain: "Bylo jasné,",
+                exampleSub: "že se brzy rozprší.",
+                tip: "Často začíná neosobním výrazem v hlavní větě (Je nutné, Bylo vidět, Říká se, Komu se nelení...)."
+            },
+            {
+                id: "prisudkova",
+                name: "VV přísudková",
+                group: "zakladni",
+                badgeColor: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
+                questions: "Jaký je podmět? Co dělá? (vyjadřuje jmennou část přísudku)",
+                conjunctions: "jako, jako by, jakoby, jak, že",
+                exampleMain: "Obloha byla,",
+                exampleSub: "jako by ji vymetla.",
+                tip: "V hlavní větě je obvykle sponové sloveso (být, stát se) a podmět. Pozor na záměnu se způsobovou!"
+            },
+            {
+                id: "predmetna",
+                name: "VV předmětná",
+                group: "zakladni",
+                badgeColor: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+                questions: "Koho, čeho? Komu, čemu? Koho, co? O kom, o čem? S kým, s čím? (pádové otázky kromě 1. a 5.)",
+                conjunctions: "že, aby, jak, zda, jestli, kdo, co, proč",
+                exampleMain: "Slíbil nám,",
+                exampleSub: "že přijde včas.",
+                tip: "Rozvíjí sloveso (nebo přídavné jméno) v hlavní větě. Ptej se pádovou otázkou (Co nám slíbil?)."
+            },
+            {
+                id: "privlastkova",
+                name: "VV přívlastková",
+                group: "zakladni",
+                badgeColor: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
+                questions: "Jaký? Který? Čí?",
+                conjunctions: "který, jenž, což, jaký, čí, kde, kdy, že, aby",
+                exampleMain: "Kniha,",
+                exampleSub: "kterou jsem včera dočetl,",
+                exampleMainEnd: "byla napínavá.",
+                tip: "Vždy rozvíjí podstatné jméno v hlavní větě! Často bývá vložena doprostřed věty hlavní."
+            },
+            {
+                id: "doplnkova",
+                name: "VV doplňková",
+                group: "zakladni",
+                badgeColor: "bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-300",
+                questions: "Jaký? Jak? (vztahuje se ke slovesu i ke jménu zároveň)",
+                conjunctions: "jak, kterak, že",
+                exampleMain: "Viděli jsme Petra,",
+                exampleSub: "jak přebíhá přes ulici.",
+                tip: "Objevuje se po slovesech smyslového vnímání (vidět, slyšet, cítit) nebo zastižení (přistihnout, nechat)."
+            },
+            {
+                id: "prisl_mistni",
+                name: "VV příslovečná místní",
+                group: "prislovecne",
+                badgeColor: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+                questions: "Kde? Odkud? Kudy? Kam?",
+                conjunctions: "kde, kam, odkud, kudy, tam – kde",
+                exampleMain: "Vrátili jsme se tam,",
+                exampleSub: "odkud jsme ráno vyšli.",
+                tip: "Pozor: Pokud 'kde' rozvíjí podstatné jméno (Město, kde bydlím), jde o VV přívlastkovou!"
+            },
+            {
+                id: "prisl_casova",
+                name: "VV příslovečná časová",
+                group: "prislovecne",
+                badgeColor: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
+                questions: "Kdy? Odkdy? Dokdy? Jak dlouho? Jak často?",
+                conjunctions: "když, až, jakmile, sotva, dokud, než, zatímco, kdykoli",
+                exampleMain: "Zavolej mi,",
+                exampleSub: "až dorazíš domů.",
+                tip: "Vyjadřuje časovou souslednost nebo současnost dějů."
+            },
+            {
+                id: "prisl_zpusobova",
+                name: "VV příslovečná způsobová",
+                group: "prislovecne",
+                badgeColor: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
+                questions: "Jak? Jakým způsobem?",
+                conjunctions: "jak, jako, jako by, jakoby, tak – že, aniž",
+                exampleMain: "Udělal to přesně tak,",
+                exampleSub: "jak jsme se domluvili.",
+                tip: "Často v hlavní větě odkazuje zájmeno 'tak' (Udělal to tak, jak...)."
+            },
+            {
+                id: "prisl_merova",
+                name: "VV příslovečná měrová",
+                group: "prislovecne",
+                badgeColor: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300",
+                questions: "Jak mnoho? Do jaké míry? Kolik? Nakolik?",
+                conjunctions: "co, kolik, tolik – kolik, tak – že, čím – tím, než",
+                exampleMain: "Křičel tak hlasitě,",
+                exampleSub: "až mu přeskočil hlas.",
+                tip: "Vyjadřuje míru nebo stupeň vlastnosti či děje (často ve spojení tak moc, tolik, čím – tím)."
+            },
+            {
+                id: "prisl_pricinna",
+                name: "VV příslovečná příčinná (důvodová)",
+                group: "prislovecne",
+                badgeColor: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+                questions: "Proč? Z jaké příčiny? Z jakého důvodu?",
+                conjunctions: "protože, poněvadž, jelikož, neboť (v souřadnosti), když, že",
+                exampleMain: "Nepřišel na trénink,",
+                exampleSub: "protože si podvrtnul kotník.",
+                tip: "Příčina nastává DŘÍVE než následek v hlavní větě."
+            },
+            {
+                id: "prisl_ucelova",
+                name: "VV příslovečná účelová",
+                group: "prislovecne",
+                badgeColor: "bg-lime-100 text-lime-800 dark:bg-lime-950 dark:text-lime-300",
+                questions: "Proč? Za jakým účelem? S jakým cílem?",
+                conjunctions: "aby, ať",
+                exampleMain: "Učil se celou noc,",
+                exampleSub: "aby zvládl závěrečný test.",
+                tip: "Účel je CÍL, kterého chceme teprve dosáhnout. Pozor: 'Chtěl, aby přišel' je VV předmětná (Co chtěl?)."
+            },
+            {
+                id: "prisl_podminkova",
+                name: "VV příslovečná podmínková",
+                group: "prislovecne",
+                badgeColor: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+                questions: "Za jaké podmínky? V jakém případě?",
+                conjunctions: "jestliže, jestli, -li, kdyby, když, pokud",
+                exampleMain: "Půjdeme se koupat,",
+                exampleSub: "jestliže bude svítit slunce.",
+                tip: "Zkus si spojku 'když' nahradit slovem 'jestliže'. Pokud to dává smysl, je to VV podmínková!"
+            },
+            {
+                id: "prisl_pripustkova",
+                name: "VV příslovečná přípustková",
+                group: "prislovecne",
+                badgeColor: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+                questions: "I přes co? Navzdory čemu? I v jakém případě?",
+                conjunctions: "ačkoli, ačkoliv, přestože, třebaže, i když, byť",
+                exampleMain: "Vydali se na túru,",
+                exampleSub: "přestože hlásili silný vítr.",
+                tip: "Děj v hlavní větě platí i navzdory překážce ve vedlejší větě."
+            }
+        ];
+
+        // -------------------------------------------------------------------------
+        // 2. DATABÁZE 42 SOUVĚTÍ PRO TEST A KARTIČKY (VČETNĚ CHYTÁKŮ)
+        // -------------------------------------------------------------------------
+        const SENTENCE_BANK = [
+            // Podmětné
+            {
+                sentence: "Bylo úplně jasné, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>že se nestihne vrátit do setmění</span>.",
+                type: "VV podmětná",
+                group: "zakladni",
+                tricky: true,
+                question: "Co bylo úplně jasné? (1. pád)",
+                explanation: "Hlavní věta nemá podmět, vedlejší věta ho zastupuje. Ptej se 1. pádem: Kdo, co bylo jasné?"
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Kdo se bojí</span>, nesmí do lesa.",
+                type: "VV podmětná",
+                group: "zakladni",
+                tricky: false,
+                question: "Kdo nesmí do lesa? (1. pád)",
+                explanation: "Vedlejší věta stojí na místě podmětu věty hlavní."
+            },
+            {
+                sentence: "Je velká škoda, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>že jsi na ten koncert nemohl jet</span>.",
+                type: "VV podmětná",
+                group: "zakladni",
+                tricky: true,
+                question: "Co je velká škoda? (1. pád)",
+                explanation: "Neosobní vazba 'Je škoda' – vedlejší věta vyjadřuje, co je tou škodou (podmět)."
+            },
+            // Přísudkové
+            {
+                sentence: "Náš nový trenér je, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jako by ho vyměnili</span>.",
+                type: "VV přísudková",
+                group: "zakladni",
+                tricky: true,
+                question: "Jaký je náš nový trenér?",
+                explanation: "V hlavní větě je sponové sloveso 'je' a podmět 'trenér'. Vedlejší věta tvoří jmennou část přísudku."
+            },
+            {
+                sentence: "Dědeček byl po nemoci takový, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>že jsme ho sotva poznali</span>.",
+                type: "VV přísudková",
+                group: "zakladni",
+                tricky: true,
+                question: "Jaký byl dědeček?",
+                explanation: "Odkazovací slovo 'takový' spolu se sponou 'byl' ukazuje na přísudek jmenný se sponou."
+            },
+            {
+                sentence: "Obloha nad horami byla, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jako když ji vymetou</span>.",
+                type: "VV přísudková",
+                group: "zakladni",
+                tricky: true,
+                question: "Jaká byla obloha?",
+                explanation: "Sponové sloveso 'byla' vyžaduje doplnění přísudku."
+            },
+            // Předmětné
+            {
+                sentence: "Petr nám slíbil, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>že nám s projektem o víkendu pomůže</span>.",
+                type: "VV předmětná",
+                group: "zakladni",
+                tricky: false,
+                question: "Co nám Petr slíbil? (4. pád)",
+                explanation: "Rozvíjí sloveso 'slíbil'. Ptáme se pádovou otázkou: Koho, co slíbil?"
+            },
+            {
+                sentence: "Maminka si přála, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>abychom se v pořádku vrátili</span>.",
+                type: "VV předmětná",
+                group: "zakladni",
+                tricky: true,
+                question: "Co si maminka přála? (4. pád)",
+                explanation: "Pozor na spojku 'aby'! Zde nejde o účel, ale o předmět slovesa 'přát si' (Co si přála?)."
+            },
+            {
+                sentence: "Všichni jsme se báli, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>aby se počasí nezkazilo</span>.",
+                type: "VV předmětná",
+                group: "zakladni",
+                tricky: true,
+                question: "Čeho jsme se báli? (2. pád)",
+                explanation: "Opět chyták se spojkou 'aby' – ptáme se 2. pádem: Koho, čeho jsme se báli?"
+            },
+            {
+                sentence: "Zeptal se mě, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jestli mám s sebou náhradní klíče</span>.",
+                type: "VV předmětná",
+                group: "zakladni",
+                tricky: false,
+                question: "Na co se mě zeptal? (4. pád)",
+                explanation: "Nepřímá otázka po slovese 'zeptat se' plní funkci předmětu."
+            },
+            // Přívlastkové
+            {
+                sentence: "Zpráva, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>že jsme postoupili do finále</span>, nás ohromně potěšila.",
+                type: "VV přívlastková",
+                group: "zakladni",
+                tricky: true,
+                question: "Jaká zpráva nás potěšila?",
+                explanation: "Chyták se spojkou 'že'! Vedlejší věta nerozvíjí sloveso, ale podstatné jméno 'zpráva'."
+            },
+            {
+                sentence: "Vrátili jsme se do města, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>kde jsme prožili dětství</span>.",
+                type: "VV přívlastková",
+                group: "zakladni",
+                tricky: true,
+                question: "Do jakého / kterého města jsme se vrátili?",
+                explanation: "Pozor na 'kde'! Protože rozvíjí podstatné jméno 'město', je to VV přívlastková, nikoli místní!"
+            },
+            {
+                sentence: "Okamžik, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>kdy rozhodčí odpískal konec</span>, byl nezapomenutelný.",
+                type: "VV přívlastková",
+                group: "zakladni",
+                tricky: true,
+                question: "Který / jaký okamžik byl nezapomenutelný?",
+                explanation: "Spojka 'kdy' rozvíjí podstatné jméno 'okamžik', proto jde o VV přívlastkovou."
+            },
+            {
+                sentence: "Měl neutuchající touhu, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>aby se jednou podíval do Japonska</span>.",
+                type: "VV přívlastková",
+                group: "zakladni",
+                tricky: true,
+                question: "Jakou touhu měl?",
+                explanation: "Spojka 'aby' rozvíjí podstatné jméno 'touha', proto jde o přívlastek."
+            },
+            {
+                sentence: "Film, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jenž získal pět Oscarů</span>, dávají dnes večer.",
+                type: "VV přívlastková",
+                group: "zakladni",
+                tricky: false,
+                question: "Který film dávají?",
+                explanation: "Vztažné zájmeno 'jenž' (který) typicky uvozuje VV přívlastkovou."
+            },
+            // Doplňkové
+            {
+                sentence: "Slyšeli jsme souseda, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jak si na zahradě prozpěvuje</span>.",
+                type: "VV doplňková",
+                group: "zakladni",
+                tricky: false,
+                question: "Jakého / jak jsme slyšeli souseda?",
+                explanation: "Po slovese smyslového vnímání ('slyšeli') se vedlejší věta vztahuje k předmětu 'souseda' i ke slovesu."
+            },
+            {
+                sentence: "Našli jsme kotě, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jak se chvěje zimou pod keřem</span>.",
+                type: "VV doplňková",
+                group: "zakladni",
+                tricky: false,
+                question: "Jaké jsme našli kotě?",
+                explanation: "Sloveso 'najít' + předmět 'kotě' + stav, ve kterém bylo zastiženo = VV doplňková."
+            },
+            {
+                sentence: "Viděl jsem Janu, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>kterak spěchá na nádraží</span>.",
+                type: "VV doplňková",
+                group: "zakladni",
+                tricky: true,
+                question: "Jakou / jak jsem viděl Janu?",
+                explanation: "Knižní spojka 'kterak' po slovese 'vidět' uvozuje VV doplňkovou."
+            },
+            // Příslovečná místní
+            {
+                sentence: "Posadili jsme se tam, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>odkud byl nejlepší výhled na údolí</span>.",
+                type: "VV příslovečná místní",
+                group: "prislovecne",
+                tricky: false,
+                question: "Kam jsme se posadili?",
+                explanation: "Rozvíjí sloveso 'posadili jsme se' (ve spojení s 'tam'). Určuje místo."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Kam vítr</span>, tam plášť.",
+                type: "VV příslovečná místní",
+                group: "prislovecne",
+                tricky: false,
+                question: "Kam plášť?",
+                explanation: "Přísloví vyjadřující směr / místo."
+            },
+            {
+                sentence: "Vydali jsme se, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>kudy vedla úzká horská pěšina</span>.",
+                type: "VV příslovečná místní",
+                group: "prislovecne",
+                tricky: false,
+                question: "Kudy jsme se vydali?",
+                explanation: "Ptáme se příslovečnou otázkou místa: Kudy?"
+            },
+            // Příslovečná časová
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Jakmile odbila půlnoc</span>, začali jsme si připíjet.",
+                type: "VV příslovečná časová",
+                group: "prislovecne",
+                tricky: false,
+                question: "Kdy jsme si začali připíjet?",
+                explanation: "Spojka 'jakmile' jednoznačně určuje čas."
+            },
+            {
+                sentence: "Čekali jsme na zastávce, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>dokud nepřijel poslední autobus</span>.",
+                type: "VV příslovečná časová",
+                group: "prislovecne",
+                tricky: false,
+                question: "Dokdy / jak dlouho jsme čekali?",
+                explanation: "Určuje časové ohraničení děje věty hlavní."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Když jsem včera odcházel ze školy</span>, potkal jsem třídního učitele.",
+                type: "VV příslovečná časová",
+                group: "prislovecne",
+                tricky: true,
+                question: "Kdy jsem potkal třídního učitele?",
+                explanation: "Zde spojka 'když' vyjadřuje skutečný čas (včera při odchodu), nikoli podmínku."
+            },
+            // Příslovečná způsobová
+            {
+                sentence: "Uvařila tu omáčku přesně tak, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jak ji to naučila babička</span>.",
+                type: "VV příslovečná způsobová",
+                group: "prislovecne",
+                tricky: false,
+                question: "Jak / jakým způsobem ji uvařila?",
+                explanation: "Odkazovací výraz 'tak' + otázka 'Jakým způsobem?'."
+            },
+            {
+                sentence: "Odešel z místnosti, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>aniž by se s kýmkoli rozloučil</span>.",
+                type: "VV příslovečná způsobová",
+                group: "prislovecne",
+                tricky: true,
+                question: "Jak / jakým způsobem odešel?",
+                explanation: "Spojka 'aniž' vyjadřuje průvodní okolnost / způsob děje."
+            },
+            {
+                sentence: "Tvářil se, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>jako by snědl citron</span>.",
+                type: "VV příslovečná způsobová",
+                group: "prislovecne",
+                tricky: true,
+                question: "Jak se tvářil?",
+                explanation: "Sloveso 'tvářit se' je plnovýznamové (není spona), proto jde o způsob, nikoli o přísudek!"
+            },
+            // Příslovečná měrová
+            {
+                sentence: "Běžel tak rychle, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>že mu nikdo nestačil</span>.",
+                type: "VV příslovečná měrová",
+                group: "prislovecne",
+                tricky: true,
+                question: "Jak moc rychle běžel? (Do jaké míry?)",
+                explanation: "Vyjadřuje vysokou míru rychlosti (tak rychle, že...)."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Čím výše jsme stoupali</span>, tím chladnější byl vzduch.",
+                type: "VV příslovečná měrová",
+                group: "prislovecne",
+                tricky: false,
+                question: "Do jaké míry byl vzduch chladnější?",
+                explanation: "Dvojice spojek 'čím – tím' vždy vyjadřuje přímou úměru, tedy VV příslovečnou měrovou."
+            },
+            {
+                sentence: "Snědl toho tolik, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>kolik se do něj vešlo</span>.",
+                type: "VV příslovečná měrová",
+                group: "prislovecne",
+                tricky: false,
+                question: "Kolik toho snědl?",
+                explanation: "Odkazovací slovo 'tolik' + 'kolik' ukazuje na míru / množství."
+            },
+            // Příslovečná příčinná (důvodová)
+            {
+                sentence: "Zápas byl odložen, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>protože hřiště zaplavila voda</span>.",
+                type: "VV příslovečná příčinná (důvodová)",
+                group: "prislovecne",
+                tricky: false,
+                question: "Proč / z jaké příčiny byl zápas odložen?",
+                explanation: "Zaplavení hřiště je příčinou odložení zápasu."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Jelikož neměl platnou jízdenku</span>, musel zaplatit pokutu.",
+                type: "VV příslovečná příčinná (důvodová)",
+                group: "prislovecne",
+                tricky: false,
+                question: "Proč musel zaplatit pokutu?",
+                explanation: "Spojka 'jelikož' (stejně jako 'poněvadž') uvozuje příčinu."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Když už jsi tady</span>, pomoz mi s těmi taškami.",
+                type: "VV příslovečná příčinná (důvodová)",
+                group: "prislovecne",
+                tricky: true,
+                question: "Proč mi máš pomoct? (Protože už jsi tady)",
+                explanation: "Velký chyták! Spojka 'když' zde znamená 'protože / jelikož' – jde o důvod."
+            },
+            // Příslovečná účelová
+            {
+                sentence: "Ztlumil televizi, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>aby nevzbudil mladší sestru</span>.",
+                type: "VV příslovečná účelová",
+                group: "prislovecne",
+                tricky: false,
+                question: "Za jakým účelem / proč ztlumil televizi?",
+                explanation: "Cílem ztlumení bylo nevzbudit sestru."
+            },
+            {
+                sentence: "Přivstali jsme si, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>abychom chytli první ranní vlak</span>.",
+                type: "VV příslovečná účelová",
+                group: "prislovecne",
+                tricky: false,
+                question: "Za jakým účelem jsme si přivstali?",
+                explanation: "Vyjadřuje záměr a cíl konání."
+            },
+            {
+                sentence: "Půjčil mi své poznámky, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>ať si je mohu okopírovat</span>.",
+                type: "VV příslovečná účelová",
+                group: "prislovecne",
+                tricky: true,
+                question: "Za jakým účelem mi je půjčil?",
+                explanation: "Spojka 'ať' zde má stejný význam jako 'abych' – vyjadřuje účel."
+            },
+            // Příslovečná podmínková
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Kdybys mi to řekl dřív</span>, mohl jsem ti pomoct.",
+                type: "VV příslovečná podmínková",
+                group: "prislovecne",
+                tricky: false,
+                question: "Za jaké podmínky bych ti mohl pomoct?",
+                explanation: "Spojka 'kdyby' vyjadřuje nesplněnou podmínku."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Když budeš pravidelně trénovat</span>, určitě se zlepšíš.",
+                type: "VV příslovečná podmínková",
+                group: "prislovecne",
+                tricky: true,
+                question: "Za jaké podmínky se zlepšíš?",
+                explanation: "Chyták se spojkou 'když'! Můžeme ji nahradit slovem 'jestliže' -> podmínka."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Nebude-li pršet</span>, nezmoknem.",
+                type: "VV příslovečná podmínková",
+                group: "prislovecne",
+                tricky: false,
+                question: "Za jaké podmínky nezmoknem?",
+                explanation: "Příklonka '-li' připojená ke slovesu vždy vyjadřuje podmínku."
+            },
+            // Příslovečná přípustková
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Ačkoli byl velmi unavený</span>, dočetl kapitolu až do konce.",
+                type: "VV příslovečná přípustková",
+                group: "prislovecne",
+                tricky: false,
+                question: "I přes co kapitolu dočetl?",
+                explanation: "Děj v hlavní větě proběhl navzdory velké únavě."
+            },
+            {
+                sentence: "Vyrazili jsme na kolo, <span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>i když foukal nepříjemný protivítr</span>.",
+                type: "VV příslovečná přípustková",
+                group: "prislovecne",
+                tricky: true,
+                question: "I přes co jsme vyrazili?",
+                explanation: "Spojení 'i když' neznamená čas, ale přípustku (navzdory protivětru)."
+            },
+            {
+                sentence: "<span class='text-rose-600 dark:text-rose-400 underline decoration-2 underline-offset-4'>Třebaže se snažil sebevíc</span>, hádanku nerozluštil.",
+                type: "VV příslovečná přípustková",
+                group: "prislovecne",
+                tricky: false,
+                question: "Navzdory čemu hádanku nerozluštil?",
+                explanation: "Spojka 'třebaže' (stejně jako 'přestože') uvozuje VV přípustkovou."
+            }
+        ];
+
+        // -------------------------------------------------------------------------
+        // 3. DATABÁZE PRO MINIHURU "SPOJKY & CHYTÁKY"
+        // -------------------------------------------------------------------------
+        const BLITZ_QUESTIONS = [
+            {
+                type: "Doplň správnou spojku",
+                hint: "Cíl: VV příslovečná přípustková",
+                prompt: "Šel ven bez bundy, _____ venku mrzlo až praštělo.",
+                options: ["přestože", "protože", "jestliže", "jakmile"],
+                correct: "přestože",
+                explanation: "Šel ven i navzdory mrazu -> VV přípustková (přestože / ačkoli)."
+            },
+            {
+                type: "Rozliš záludnou spojku 'ABY'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "Trenér chtěl, <span class='text-indigo-600 dark:text-indigo-400 underline'>abychom přišli o půl hodiny dřív</span>.",
+                options: ["VV předmětná", "VV příslovečná účelová", "VV podmětná", "VV přívlastková"],
+                correct: "VV předmětná",
+                explanation: "Ptáme se: Koho, co chtěl trenér? (4. pád) -> VV předmětná!"
+            },
+            {
+                type: "Rozliš záludnou spojku 'ABY'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "Přišli jsme o půl hodiny dřív, <span class='text-indigo-600 dark:text-indigo-400 underline'>abychom se stihli rozcvičit</span>.",
+                options: ["VV příslovečná účelová", "VV předmětná", "VV příslovečná příčinná", "VV doplňková"],
+                correct: "VV příslovečná účelová",
+                explanation: "Ptáme se: Za jakým účelem jsme přišli dřív? -> VV příslovečná účelová."
+            },
+            {
+                type: "Rozliš záludnou spojku 'KDYŽ'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "<span class='text-indigo-600 dark:text-indigo-400 underline'>Když budeš poctivě procvičovat</span>, dostaneš z testu jedničku.",
+                options: ["VV příslovečná podmínková", "VV příslovečná časová", "VV příslovečná příčinná", "VV přívlastková"],
+                correct: "VV příslovečná podmínková",
+                explanation: "Slovo 'když' lze nahradit spojkou 'jestliže' (Za jaké podmínky?) -> VV podmínková."
+            },
+            {
+                type: "Rozliš záludnou spojku 'KDYŽ'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "<span class='text-indigo-600 dark:text-indigo-400 underline'>Když zazvonilo na přestávku</span>, všichni vyběhli na chodbu.",
+                options: ["VV příslovečná časová", "VV příslovečná podmínková", "VV příslovečná způsobová", "VV podmětná"],
+                correct: "VV příslovečná časová",
+                explanation: "Ptáme se: Kdy všichni vyběhli? -> VV příslovečná časová."
+            },
+            {
+                type: "Rozliš záludnou spojku 'ŽE'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "Myšlenka, <span class='text-indigo-600 dark:text-indigo-400 underline'>že bychom mohli vyhrát</span>, nám dodala energii.",
+                options: ["VV přívlastková", "VV podmětná", "VV předmětná", "VV přísudková"],
+                correct: "VV přívlastková",
+                explanation: "Rozvíjí podstatné jméno 'myšlenka' (Jaká myšlenka?) -> VV přívlastková!"
+            },
+            {
+                type: "Rozliš záludnou spojku 'ŽE'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "Bylo úplně zřejmé, <span class='text-indigo-600 dark:text-indigo-400 underline'>že se na tu otázku nepřipravil</span>.",
+                options: ["VV podmětná", "VV předmětná", "VV přívlastková", "VV příslovečná měrová"],
+                correct: "VV podmětná",
+                explanation: "Ptáme se 1. pádem: Co bylo úplně zřejmé? -> VV podmětná."
+            },
+            {
+                type: "Doplň správnou spojku",
+                hint: "Cíl: VV příslovečná měrová",
+                prompt: "_____ více se budeš učit, tím méně se budeš u testu bát.",
+                options: ["Čím", "Když", "Ačkoli", "Dokud"],
+                correct: "Čím",
+                explanation: "Dvojice 'Čím – tím' vyjadřuje míru (VV příslovečná měrová)."
+            },
+            {
+                type: "Doplň správnou spojku",
+                hint: "Cíl: VV příslovečná způsobová",
+                prompt: "Prošel kolem nás bez pozdravu, _____ se na nás vůbec podíval.",
+                options: ["aniž by", "aby", "jelikož", "dokud"],
+                correct: "aniž by",
+                explanation: "Spojka 'aniž (by)' vyjadřuje způsob děje (Jak prošel?)."
+            },
+            {
+                type: "Rozliš záludnou spojku 'KDE'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "Kavárna, <span class='text-indigo-600 dark:text-indigo-400 underline'>kde jsme se poprvé potkali</span>, už je zavřená.",
+                options: ["VV přívlastková", "VV příslovečná místní", "VV doplňková", "VV předmětná"],
+                correct: "VV přívlastková",
+                explanation: "Rozvíjí podstatné jméno 'kavárna' (Která kavárna?) -> VV přívlastková!"
+            },
+            {
+                type: "Rozliš 'JAK' / 'JAKO BY'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "Náš pes dnes vypadá, <span class='text-indigo-600 dark:text-indigo-400 underline'>jako by spolkl pravítko</span>.",
+                options: ["VV příslovečná způsobová", "VV přísudková", "VV doplňková", "VV předmětná"],
+                correct: "VV příslovečná způsobová",
+                explanation: "Sloveso 'vypadat' je plnovýznamové (Jak vypadá?), nejde o sponu 'být'."
+            },
+            {
+                type: "Rozliš 'JAK' / 'JAKO BY'",
+                hint: "Urči druh vedlejší věty",
+                prompt: "Zahradník přistihl kluky, <span class='text-indigo-600 dark:text-indigo-400 underline'>jak mu češou třešně</span>.",
+                options: ["VV doplňková", "VV předmětná", "VV přívlastková", "VV příslovečná způsobová"],
+                correct: "VV doplňková",
+                explanation: "Po slovese zastižení ('přistihl') + předmětu ('kluky') -> VV doplňková."
+            }
+        ];
+
+        // Všech 13 názvů pro generování distraktorů v kvízu
+        const ALL_TYPE_NAMES = THEORY_DATA.map(t => t.name);
+
+        // -------------------------------------------------------------------------
+        // 4. GLOBÁLNÍ STAV APLIKACE A DARK MODE
+        // -------------------------------------------------------------------------
+        let globalStreak = 0;
+
+        function updateGlobalStreak(val) {
+            globalStreak = val;
+            document.getElementById('header-streak').textContent = globalStreak;
+            const badge = document.getElementById('global-stats-badge');
+            if (globalStreak > 0) {
+                badge.classList.remove('hidden');
+                badge.classList.add('flex');
+            }
+        }
+
+        // Přepínání světlého a tmavého režimu
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        themeToggleBtn.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        // Přepínání hlavních záložek
+        function switchTab(tabName) {
+            const views = ['theory', 'flashcards', 'quiz', 'blitz'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${v}`);
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+                btn.classList.add('bg-slate-100', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-300');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.remove('bg-slate-100', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-300');
+            activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+
+            // Zastavení časovače minihry při odchodu ze záložky
+            if (tabName !== 'blitz' && blitzTimerInterval) {
+                clearInterval(blitzTimerInterval);
+                blitzTimerInterval = null;
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // 5. LOGIKA SEKCE 1: TAHÁK & PŘEHLED
+        // -------------------------------------------------------------------------
+        function renderTheory() {
+            const searchQuery = document.getElementById('theory-search').value.toLowerCase().trim();
+            const groupFilter = document.getElementById('theory-group-filter').value;
+            const grid = document.getElementById('theory-grid');
+            grid.innerHTML = '';
+
+            const filtered = THEORY_DATA.filter(item => {
+                const matchesGroup = groupFilter === 'all' || item.group === groupFilter;
+                const haystack = `${item.name} ${item.questions} ${item.conjunctions} ${item.exampleMain} ${item.exampleSub}`.toLowerCase();
+                const matchesSearch = haystack.includes(searchQuery);
+                return matchesGroup && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500">Žádný druh vedlejší věty neodpovídá hledanému výrazu.</div>`;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition";
+                
+                const endPart = item.exampleMainEnd ? ` ${item.exampleMainEnd}` : '';
+
+                card.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 class="font-bold text-lg text-slate-900 dark:text-white">${item.name}</h3>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${item.badgeColor}">
+                                ${item.group === 'zakladni' ? 'Základní' : 'Příslovečná'}
+                            </span>
+                        </div>
+
+                        <div class="space-y-1.5 text-sm">
+                            <div>
+                                <span class="font-semibold text-slate-500 dark:text-slate-400">❓ Otázky:</span>
+                                <span class="font-medium text-slate-800 dark:text-slate-200">${item.questions}</span>
+                            </div>
+                            <div>
+                                <span class="font-semibold text-slate-500 dark:text-slate-400">🔗 Spojky:</span>
+                                <span class="font-mono text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-indigo-700 dark:text-indigo-300">${item.conjunctions}</span>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800 text-sm">
+                            <span class="text-xs uppercase font-bold text-slate-400 block mb-1">Příklad:</span>
+                            <p class="font-medium text-slate-800 dark:text-slate-200">
+                                ${item.exampleMain} <span class="text-rose-600 dark:text-rose-400 font-bold underline decoration-2 underline-offset-2">${item.exampleSub}</span>${endPart}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                        💡 ${item.tip}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        document.getElementById('theory-search').addEventListener('input', renderTheory);
+        document.getElementById('theory-group-filter').addEventListener('change', renderTheory);
+
+        // -------------------------------------------------------------------------
+        // 6. LOGIKA SEKCE 2: KARTIČKY (FLASHCARDS)
+        // -------------------------------------------------------------------------
+        let flashcardDeck = [];
+        let fcIndex = 0;
+        let knownCardIds = new Set();
+        let isCardFlipped = false;
+
+        function buildAllFlashcards() {
+            const cards = [];
+            // Kartičky ze souvětí
+            SENTENCE_BANK.slice(0, 26).forEach((s, idx) => {
+                cards.push({
+                    id: `sent-${idx}`,
+                    category: 'sentences',
+                    badge: 'Urči druh vedlejší věty',
+                    front: s.sentence,
+                    hint: 'Jak se zeptáš větou hlavní na podtrženou část?',
+                    backTitle: s.type,
+                    backQuestion: s.question,
+                    backExplanation: s.explanation
+                });
+            });
+            // Kartičky z teorie (otázka + spojky -> druh věty)
+            THEORY_DATA.forEach((t, idx) => {
+                cards.push({
+                    id: `theo-${idx}`,
+                    category: 'theory',
+                    badge: 'Teorie: Otázka & Spojky',
+                    front: `Otázka: <span class="text-indigo-600 dark:text-indigo-400">${t.questions}</span><br><span class="text-base font-normal text-slate-500 dark:text-slate-400 mt-2 block">Typické spojky: ${t.conjunctions}</span>`,
+                    hint: 'O jaký druh vedlejší věty se jedná?',
+                    backTitle: t.name,
+                    backQuestion: t.questions,
+                    backExplanation: `Příklad: ${t.exampleMain} ${t.exampleSub}`
+                });
+            });
+            return cards;
+        }
+
+        const ALL_FLASHCARDS = buildAllFlashcards();
+
+        function initFlashcards() {
+            const mode = document.getElementById('fc-mode-select').value;
+            if (mode === 'all') {
+                flashcardDeck = [...ALL_FLASHCARDS];
+            } else if (mode === 'sentences') {
+                flashcardDeck = ALL_FLASHCARDS.filter(c => c.category === 'sentences');
+            } else if (mode === 'theory') {
+                flashcardDeck = ALL_FLASHCARDS.filter(c => c.category === 'theory');
+            } else if (mode === 'unknown') {
+                flashcardDeck = ALL_FLASHCARDS.filter(c => !knownCardIds.has(c.id));
+                if (flashcardDeck.length === 0) {
+                    flashcardDeck = [...ALL_FLASHCARDS];
+                }
+            }
+            fcIndex = 0;
+            renderCurrentFlashcard();
+        }
+
+        function renderCurrentFlashcard() {
+            const inner = document.getElementById('flashcard-inner');
+            isCardFlipped = false;
+            inner.classList.remove('rotate-y-180');
+
+            document.getElementById('fc-known-count').textContent = knownCardIds.size;
+            document.getElementById('fc-total-count').textContent = flashcardDeck.length;
+
+            if (flashcardDeck.length === 0) return;
+
+            const card = flashcardDeck[fcIndex];
+            document.getElementById('fc-current-idx').textContent = fcIndex + 1;
+            document.getElementById('fc-front-badge').textContent = card.badge;
+            document.getElementById('fc-front-text').innerHTML = card.front;
+            document.getElementById('fc-front-hint').textContent = card.hint;
+
+            document.getElementById('fc-back-title').textContent = card.backTitle;
+            document.getElementById('fc-back-question').textContent = card.backQuestion;
+            document.getElementById('fc-back-explanation').textContent = card.backExplanation;
+        }
+
+        function flipFlashcard() {
+            const inner = document.getElementById('flashcard-inner');
+            isCardFlipped = !isCardFlipped;
+            if (isCardFlipped) {
+                inner.classList.add('rotate-y-180');
+            } else {
+                inner.classList.remove('rotate-y-180');
+            }
+        }
+
+        function nextFlashcard() {
+            if (flashcardDeck.length === 0) return;
+            fcIndex = (fcIndex + 1) % flashcardDeck.length;
+            renderCurrentFlashcard();
+        }
+
+        function prevFlashcard() {
+            if (flashcardDeck.length === 0) return;
+            fcIndex = (fcIndex - 1 + flashcardDeck.length) % flashcardDeck.length;
+            renderCurrentFlashcard();
+        }
+
+        function markFlashcard(known) {
+            if (flashcardDeck.length === 0) return;
+            const card = flashcardDeck[fcIndex];
+            if (known) {
+                knownCardIds.add(card.id);
+            } else {
+                knownCardIds.delete(card.id);
+            }
+            nextFlashcard();
+        }
+
+        function shuffleFlashcards() {
+            for (let i = flashcardDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [flashcardDeck[i], flashcardDeck[j]] = [flashcardDeck[j], flashcardDeck[i]];
+            }
+            fcIndex = 0;
+            renderCurrentFlashcard();
+        }
+
+        function resetFlashcardsProgress() {
+            knownCardIds.clear();
+            initFlashcards();
+        }
+
+        // -------------------------------------------------------------------------
+        // 7. LOGIKA SEKCE 3: TEST / KVÍZ
+        // -------------------------------------------------------------------------
+        let quizQuestions = [];
+        let quizCurrentIdx = 0;
+        let quizScore = 0;
+        let quizStreak = 0;
+        let quizBestStreak = 0;
+        let quizMistakes = [];
+        let quizAnswered = false;
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function startQuiz() {
+            const len = parseInt(document.getElementById('quiz-length').value, 10);
+            const cat = document.getElementById('quiz-category').value;
+
+            let pool = [...SENTENCE_BANK];
+            if (cat === 'tricky') {
+                pool = pool.filter(q => q.tricky);
+            } else if (cat === 'zakladni') {
+                pool = pool.filter(q => q.group === 'zakladni');
+            } else if (cat === 'prislovecne') {
+                pool = pool.filter(q => q.group === 'prislovecne');
+            }
+
+            pool = shuffleArray(pool);
+            quizQuestions = pool.slice(0, Math.min(len, pool.length));
+            quizCurrentIdx = 0;
+            quizScore = 0;
+            quizStreak = 0;
+            quizBestStreak = 0;
+            quizMistakes = [];
+
+            document.getElementById('quiz-setup-panel').classList.add('hidden');
+            document.getElementById('quiz-result-panel').classList.add('hidden');
+            document.getElementById('quiz-active-panel').classList.remove('hidden');
+
+            document.getElementById('quiz-q-total').textContent = quizQuestions.length;
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            quizAnswered = false;
+            const q = quizQuestions[quizCurrentIdx];
+
+            document.getElementById('quiz-q-num').textContent = quizCurrentIdx + 1;
+            document.getElementById('quiz-score').textContent = quizScore;
+            document.getElementById('quiz-streak').textContent = quizStreak;
+            const pct = ((quizCurrentIdx) / quizQuestions.length) * 100;
+            document.getElementById('quiz-progress-bar').style.width = `${Math.max(5, pct)}%`;
+
+            document.getElementById('quiz-sentence').innerHTML = q.sentence;
+
+            // Skrytí feedbacku a tlačítka Další
+            const fb = document.getElementById('quiz-feedback');
+            fb.classList.add('hidden');
+            document.getElementById('quiz-next-btn').classList.add('hidden');
+
+            // Vygenerování 4 možností (1 správná + 3 náhodné nesprávné)
+            const distractors = shuffleArray(ALL_TYPE_NAMES.filter(name => name !== q.type)).slice(0, 3);
+            const options = shuffleArray([q.type, ...distractors]);
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "quiz-opt-btn text-left p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-indigo-500 dark:hover:border-indigo-500 font-semibold text-sm sm:text-base transition flex items-center justify-between";
+                btn.innerHTML = `<span>${opt}</span>`;
+                btn.onclick = () => handleQuizAnswer(opt, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function handleQuizAnswer(selectedOption, clickedBtn) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+
+            const q = quizQuestions[quizCurrentIdx];
+            const isCorrect = selectedOption === q.type;
+            const allBtns = document.querySelectorAll('.quiz-opt-btn');
+
+            allBtns.forEach(btn => {
+                btn.disabled = true;
+                const text = btn.textContent.trim();
+                if (text === q.type) {
+                    btn.classList.remove('border-slate-200', 'dark:border-slate-700', 'bg-slate-50', 'dark:bg-slate-800/70');
+                    btn.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/60', 'text-emerald-800', 'dark:text-emerald-200');
+                    btn.innerHTML += `<span>✓</span>`;
+                } else if (btn === clickedBtn && !isCorrect) {
+                    btn.classList.remove('border-slate-200', 'dark:border-slate-700', 'bg-slate-50', 'dark:bg-slate-800/70');
+                    btn.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-800', 'dark:text-rose-200');
+                    btn.innerHTML += `<span>✕</span>`;
+                }
+            });
+
+            const fb = document.getElementById('quiz-feedback');
+            const fbTitle = document.getElementById('quiz-feedback-title');
+            const fbDesc = document.getElementById('quiz-feedback-desc');
+            fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'dark:bg-emerald-950/50', 'dark:border-emerald-800', 'dark:text-emerald-200', 'bg-rose-50', 'border-rose-200', 'text-rose-900', 'dark:bg-rose-950/50', 'dark:border-rose-800', 'dark:text-rose-200');
+
+            if (isCorrect) {
+                quizScore++;
+                quizStreak++;
+                if (quizStreak > quizBestStreak) quizBestStreak = quizStreak;
+                updateGlobalStreak(globalStreak + 1);
+
+                fb.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'dark:bg-emerald-950/50', 'dark:border-emerald-800', 'dark:text-emerald-200');
+                fbTitle.textContent = "Správně! 🎉";
+            } else {
+                quizStreak = 0;
+                updateGlobalStreak(0);
+                quizMistakes.push({
+                    sentence: q.sentence,
+                    yourAnswer: selectedOption,
+                    correctAnswer: q.type,
+                    question: q.question
+                });
+
+                fb.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900', 'dark:bg-rose-950/50', 'dark:border-rose-800', 'dark:text-rose-200');
+                fbTitle.textContent = `Škoda, správně je: ${q.type}`;
+            }
+
+            fbDesc.innerHTML = `<strong>❓ Jak se ptáme:</strong> ${q.question}<br>${q.explanation}`;
+
+            document.getElementById('quiz-score').textContent = quizScore;
+            document.getElementById('quiz-streak').textContent = quizStreak;
+
+            const nextBtn = document.getElementById('quiz-next-btn');
+            nextBtn.textContent = (quizCurrentIdx + 1 < quizQuestions.length) ? "Další otázka →" : "Zobrazit výsledky 🏆";
+            nextBtn.classList.remove('hidden');
+        }
+
+        function nextQuizQuestion() {
+            quizCurrentIdx++;
+            if (quizCurrentIdx < quizQuestions.length) {
+                renderQuizQuestion();
+            } else {
+                showQuizResults();
+            }
+        }
+
+        function showQuizResults() {
+            document.getElementById('quiz-active-panel').classList.add('hidden');
+            document.getElementById('quiz-result-panel').classList.remove('hidden');
+
+            const total = quizQuestions.length;
+            const percent = Math.round((quizScore / total) * 100);
+
+            document.getElementById('res-score').textContent = `${quizScore}/${total}`;
+            document.getElementById('res-percent').textContent = `${percent} %`;
+            document.getElementById('res-best-streak').textContent = quizBestStreak;
+
+            const emoji = document.getElementById('quiz-result-emoji');
+            const sub = document.getElementById('quiz-result-subtitle');
+            if (percent >= 90) {
+                emoji.textContent = "🏆";
+                sub.textContent = "Mistrovský výkon! Na test z češtiny jsi skvěle připraven(a).";
+            } else if (percent >= 70) {
+                emoji.textContent = "👏";
+                sub.textContent = "Velmi dobrý výsledek! Mrkni ještě na drobné chyby níže.";
+            } else {
+                emoji.textContent = "💪";
+                sub.textContent = "Dobrý trénink! Projdi si tahák a zkus test znovu.";
+            }
+
+            const mistakesContainer = document.getElementById('quiz-mistakes-container');
+            const mistakesList = document.getElementById('quiz-mistakes-list');
+            mistakesList.innerHTML = '';
+
+            if (quizMistakes.length > 0) {
+                mistakesContainer.classList.remove('hidden');
+                quizMistakes.forEach(m => {
+                    const item = document.createElement('div');
+                    item.className = "p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm space-y-1";
+                    item.innerHTML = `
+                        <p class="font-medium">${m.sentence}</p>
+                        <p class="text-rose-600 dark:text-rose-400">Tvoje odpověď: <s>${m.yourAnswer}</s></p>
+                        <p class="text-emerald-600 dark:text-emerald-400 font-semibold">Správně: ${m.correctAnswer} (${m.question})</p>
+                    `;
+                    mistakesList.appendChild(item);
+                });
+            } else {
+                mistakesContainer.classList.add('hidden');
+            }
+        }
+
+        function resetQuizToSetup() {
+            document.getElementById('quiz-result-panel').classList.add('hidden');
+            document.getElementById('quiz-active-panel').classList.add('hidden');
+            document.getElementById('quiz-setup-panel').classList.remove('hidden');
+        }
+
+        // -------------------------------------------------------------------------
+        // 8. LOGIKA SEKCE 4: SPOJKY & RYCHLÁ PALBA (MINIHRA)
+        // -------------------------------------------------------------------------
+        let blitzPool = [];
+        let blitzIdx = 0;
+        let blitzScore = 0;
+        let blitzStreak = 0;
+        let blitzTimedMode = false;
+        let blitzTimeLeft = 45;
+        let blitzTimerInterval = null;
+        let blitzLocked = false;
+
+        function initBlitz() {
+            blitzPool = shuffleArray(BLITZ_QUESTIONS);
+            blitzIdx = 0;
+            renderBlitzQuestion();
+        }
+
+        function toggleBlitzTimer() {
+            blitzTimedMode = !blitzTimedMode;
+            const btn = document.getElementById('blitz-timer-toggle');
+            const timerDisp = document.getElementById('blitz-timer-display');
+
+            if (blitzTimedMode) {
+                btn.textContent = "⏱️ Režim: Na čas (45s)";
+                btn.classList.add('border-rose-400', 'text-rose-600', 'dark:text-rose-400');
+                timerDisp.classList.remove('hidden');
+                restartBlitzTimed();
+            } else {
+                btn.textContent = "⏱️ Režim: Bez stresu";
+                btn.classList.remove('border-rose-400', 'text-rose-600', 'dark:text-rose-400');
+                timerDisp.classList.add('hidden');
+                if (blitzTimerInterval) clearInterval(blitzTimerInterval);
+                document.getElementById('blitz-gameover-card').classList.add('hidden');
+                document.getElementById('blitz-game-card').classList.remove('hidden');
+            }
+        }
+
+        function restartBlitzTimed() {
+            blitzScore = 0;
+            blitzStreak = 0;
+            blitzTimeLeft = 45;
+            document.getElementById('blitz-score').textContent = 0;
+            document.getElementById('blitz-streak').textContent = 0;
+            document.getElementById('blitz-timer-display').textContent = "45s";
+
+            document.getElementById('blitz-gameover-card').classList.add('hidden');
+            document.getElementById('blitz-game-card').classList.remove('hidden');
+
+            initBlitz();
+
+            if (blitzTimerInterval) clearInterval(blitzTimerInterval);
+            blitzTimerInterval = setInterval(() => {
+                blitzTimeLeft--;
+                document.getElementById('blitz-timer-display').textContent = `${blitzTimeLeft}s`;
+                if (blitzTimeLeft <= 0) {
+                    clearInterval(blitzTimerInterval);
+                    document.getElementById('blitz-game-card').classList.add('hidden');
+                    document.getElementById('blitz-final-score').textContent = blitzScore;
+                    document.getElementById('blitz-gameover-card').classList.remove('hidden');
+                }
+            }, 1000);
+        }
+
+        function renderBlitzQuestion() {
+            blitzLocked = false;
+            if (blitzIdx >= blitzPool.length) {
+                blitzPool = shuffleArray(BLITZ_QUESTIONS);
+                blitzIdx = 0;
+            }
+            const item = blitzPool[blitzIdx];
+
+            document.getElementById('blitz-task-type').textContent = item.type;
+            document.getElementById('blitz-target-hint').textContent = item.hint;
+            document.getElementById('blitz-prompt').innerHTML = item.prompt;
+
+            const fb = document.getElementById('blitz-feedback');
+            fb.classList.add('hidden');
+
+            const optsContainer = document.getElementById('blitz-options');
+            optsContainer.innerHTML = '';
+
+            shuffleArray(item.options).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-indigo-500 font-bold text-sm sm:text-base transition";
+                btn.textContent = opt;
+                btn.onclick = () => handleBlitzAnswer(opt, btn);
+                optsContainer.appendChild(btn);
+            });
+        }
+
+        function handleBlitzAnswer(selected, btn) {
+            if (blitzLocked) return;
+            blitzLocked = true;
+
+            const item = blitzPool[blitzIdx];
+            const isCorrect = selected === item.correct;
+            const fb = document.getElementById('blitz-feedback');
+            fb.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-900', 'dark:bg-emerald-950', 'dark:text-emerald-200', 'bg-rose-100', 'text-rose-900', 'dark:bg-rose-950', 'dark:text-rose-200');
+
+            if (isCorrect) {
+                blitzScore += 10;
+                blitzStreak++;
+                updateGlobalStreak(globalStreak + 1);
+                btn.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/60', 'text-emerald-700', 'dark:text-emerald-300');
+                fb.classList.add('bg-emerald-100', 'text-emerald-900', 'dark:bg-emerald-950', 'dark:text-emerald-200');
+                fb.innerHTML = `✓ Výborně! ${item.explanation}`;
+            } else {
+                blitzStreak = 0;
+                updateGlobalStreak(0);
+                btn.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-700', 'dark:text-rose-300');
+                fb.classList.add('bg-rose-100', 'text-rose-900', 'dark:bg-rose-950', 'dark:text-rose-200');
+                fb.innerHTML = `✕ Správně je <strong>${item.correct}</strong>. ${item.explanation}`;
+            }
+
+            document.getElementById('blitz-score').textContent = blitzScore;
+            document.getElementById('blitz-streak').textContent = blitzStreak;
+
+            // Automatický posun na další otázku
+            const delay = blitzTimedMode ? 1100 : 2100;
+            setTimeout(() => {
+                if (blitzTimedMode && blitzTimeLeft <= 0) return;
+                blitzIdx++;
+                renderBlitzQuestion();
+            }, delay);
+        }
+
+        // -------------------------------------------------------------------------
+        // 9. INICIALIZACE PŘI NAČTENÍ STRÁNKY
+        // -------------------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            renderTheory();
+            initFlashcards();
+            initBlitz();
+        });
+    </script>
+</body>
+</html>
